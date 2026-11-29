@@ -5775,30 +5775,30 @@ function renderRmReportEditorCards() {
                 <div class="rm-photos-gallery" id="rmGallery_passengerFeedbackPhotos_${idx}"></div>
             </div>
 
-            <!-- 8. Attention Photo -->
+            <!-- 8. Before Attention Photo (Optional) -->
             <div class="rm-photos-wrapper" style="border-top: 1px dashed rgba(255, 255, 255, 0.12); padding-top: 0.6rem; margin-top: 0.5rem;">
                 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem;">
                     <label style="font-size: 0.82rem; font-weight: 600; color: #34d399; margin: 0;">
-                        🔧 8. Attention Photo
+                        📷 8. Before Attention Photo (Optional)
                         <span class="rm-photo-count-badge" id="rmCount_attentionPhotos_${idx}" style="background: rgba(52, 211, 153, 0.15); color: #34d399; border-color: rgba(52, 211, 153, 0.35);">0 photo(s)</span>
                     </label>
                     <button type="button" class="rm-photo-add-btn" style="border-color: rgba(52, 211, 153, 0.5); color: #34d399;" onclick="document.getElementById('rmFileInput_at_${idx}').click()">
-                        <span>+ Add Attention Photo</span>
+                        <span>+ Add Before Attention Photo</span>
                     </button>
                     <input type="file" id="rmFileInput_at_${idx}" accept="image/*" multiple style="display: none;" onchange="handleRmTypedPhotoFiles(event, ${idx}, 'attentionPhotos')">
                 </div>
                 <div class="rm-photos-gallery" id="rmGallery_attentionPhotos_${idx}"></div>
             </div>
 
-            <!-- 9. Any Other Supporting Photos -->
+            <!-- 9. After Attention Photo (Optional) -->
             <div class="rm-photos-wrapper" style="border-top: 1px dashed rgba(255, 255, 255, 0.12); padding-top: 0.6rem; margin-top: 0.5rem;">
                 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem;">
                     <label style="font-size: 0.82rem; font-weight: 600; color: #a78bfa; margin: 0;">
-                        📁 9. Any Other Supporting Photos
+                        🔧 9. After Attention Photo (Optional)
                         <span class="rm-photo-count-badge" id="rmCount_supportingPhotos_${idx}">0 photo(s)</span>
                     </label>
                     <button type="button" class="rm-photo-add-btn" onclick="document.getElementById('rmFileInput_sp_${idx}').click()">
-                        <span>+ Add Supporting Photo</span>
+                        <span>+ Add After Attention Photo</span>
                     </button>
                     <input type="file" id="rmFileInput_sp_${idx}" accept="image/*" multiple style="display: none;" onchange="handleRmTypedPhotoFiles(event, ${idx}, 'supportingPhotos')">
                 </div>
@@ -7125,12 +7125,12 @@ async function generateRailMadadFeedbackPdf() {
         // 7. Passenger Feedback Photo
         drawPhotoGroup('Passenger Feedback Photo', c.passengerFeedbackPhotos || [], [180, 83, 9]);
 
-        // 8. Attention Photo
-        drawPhotoGroup('Attention Photo', c.attentionPhotos || [], [5, 150, 105]);
+        // 8. Before Attention Photo
+        drawPhotoGroup('Before Attention Photo', c.attentionPhotos || [], [5, 150, 105]);
 
-        // 9. Any Other Supporting Photos (also fallback to c.photos if any exists)
-        const allSupporting = (c.supportingPhotos || []).concat((!c.passengerFeedbackPhotos?.length && !c.attentionPhotos?.length && !c.supportingPhotos?.length && c.photos?.length) ? c.photos : []);
-        drawPhotoGroup('Any Other Supporting Photos', allSupporting, [109, 40, 217]);
+        // 9. After Attention Photo
+        const allAfterAttention = (c.supportingPhotos || []).concat((!c.passengerFeedbackPhotos?.length && !c.attentionPhotos?.length && !c.supportingPhotos?.length && c.photos?.length) ? c.photos : []);
+        drawPhotoGroup('After Attention Photo', allAfterAttention, [109, 40, 217]);
     });
 
     const totalPages = doc.internal.getNumberOfPages();
