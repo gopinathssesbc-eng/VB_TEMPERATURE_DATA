@@ -35,20 +35,28 @@ function getSheetCaseInsensitive(ss, targetName) {
   return sheet;
 }
 
-// Convert any date value/string to DD-MM-YYYY format
-function formatDateCell(val) {
+// Convert any date value/string to DD-MM-YYYY format reliably without timezone distortion
+function formatDateCell(val, ss) {
   if (!val) return "";
   if (val instanceof Date) {
-    return Utilities.formatDate(val, Session.getScriptTimeZone(), "dd-MM-yyyy");
+    try {
+      const tz = (ss && typeof ss.getSpreadsheetTimeZone === 'function') ? ss.getSpreadsheetTimeZone() : "Asia/Kolkata";
+      return Utilities.formatDate(val, tz, "dd-MM-yyyy");
+    } catch (e) {
+      const y = val.getFullYear();
+      const m = String(val.getMonth() + 1).padStart(2, '0');
+      const d = String(val.getDate()).padStart(2, '0');
+      return `${d}-${m}-${y}`;
+    }
   }
   const s = String(val).trim();
   // YYYY-MM-DD -> DD-MM-YYYY
-  const ymd = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  const ymd = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (ymd) {
     return `${String(ymd[3]).padStart(2, '0')}-${String(ymd[2]).padStart(2, '0')}-${ymd[1]}`;
   }
   // DD-MM-YYYY
-  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
   if (dmy) {
     return `${String(dmy[1]).padStart(2, '0')}-${String(dmy[2]).padStart(2, '0')}-${dmy[3]}`;
   }
@@ -467,7 +475,7 @@ function doGet(e) {
   // =========================================================================
   if (e.parameter.action === "get_arrival_report") {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const queryDate = formatDateCell(e.parameter.date);
+    const queryDate = formatDateCell(e.parameter.date, ss);
     const queryRake = String(e.parameter.rake || "").trim();
 
     let found = false;
@@ -480,10 +488,13 @@ function doGet(e) {
     const sheet1 = getSheetCaseInsensitive(ss, "Arrival Report");
     if (sheet1) {
       const data1 = sheet1.getDataRange().getValues();
+      const displayData1 = sheet1.getDataRange().getDisplayValues();
       if (data1.length > 1) {
-        const headers = data1[0];
-        const dateIdx = headers.indexOf("Date");
-        const rakeIdx = headers.indexOf("Rake No");
+        const headers = data1[0].map(h => String(h || "").trim());
+        let dateIdx = headers.findIndex(h => h.toLowerCase() === "date");
+        if (dateIdx === -1) dateIdx = 1; // Column B
+        let rakeIdx = headers.findIndex(h => h.toLowerCase() === "rake no" || h.toLowerCase() === "rake");
+        if (rakeIdx === -1) rakeIdx = 2; // Column C
         const trainIdx = headers.indexOf("Train No");
         const userIdx = headers.indexOf("Data Entered By");
         const coachIdx = headers.indexOf("Coach No");
@@ -492,13 +503,16 @@ function doGet(e) {
 
         for (let i = 1; i < data1.length; i++) {
           const row = data1[i];
-          const rowDate = formatDateCell(row[dateIdx]);
-          const rowRake = String(row[rakeIdx] || "").trim();
+          const displayRow = displayData1[i] || [];
+          const rowDate = (displayRow[dateIdx] ? formatDateCell(displayRow[dateIdx], ss) : "") || formatDateCell(row[dateIdx], ss);
+          const rowRake = String(row[rakeIdx] || displayRow[rakeIdx] || "").trim();
+          const cleanRowRake = rowRake.replace(/\s+/g, "").toLowerCase();
+          const cleanQueryRake = queryRake.replace(/\s+/g, "").toLowerCase();
 
-          if (rowDate === queryDate && (!queryRake || rowRake.toLowerCase() === queryRake.toLowerCase())) {
+          if (rowDate === queryDate && (!queryRake || cleanRowRake === cleanQueryRake)) {
             found = true;
-            if (!basic.TrainNo && trainIdx !== -1) basic.TrainNo = String(row[trainIdx] || "").trim();
-            if (!basic.DataEnteredBy && userIdx !== -1) basic.DataEnteredBy = String(row[userIdx] || "").trim();
+            if (!basic.TrainNo && trainIdx !== -1) basic.TrainNo = String(row[trainIdx] || displayRow[trainIdx] || "").trim();
+            if (!basic.DataEnteredBy && userIdx !== -1) basic.DataEnteredBy = String(row[userIdx] || displayRow[userIdx] || "").trim();
             const coachVal = coachIdx !== -1 ? String(row[coachIdx] || "").trim() : "";
             const catVal = catIdx !== -1 ? String(row[catIdx] || "").trim() : "";
             const issueVal = issueIdx !== -1 ? String(row[issueIdx] || "").trim() : "";
@@ -514,43 +528,69 @@ function doGet(e) {
     const sheet2 = getSheetCaseInsensitive(ss, "Rail Madad");
     if (sheet2) {
       const data2 = sheet2.getDataRange().getValues();
+      const displayData2 = sheet2.getDataRange().getDisplayValues();
       if (data2.length > 1) {
-        const headers = data2[0];
-        const dateIdx = headers.indexOf("Date");
-        const rakeIdx = headers.indexOf("Rake No");
+        const headers = data2[0].map(h => String(h || "").trim());
+        let dateIdx = headers.findIndex(h => h.toLowerCase() === "date");
+        if (dateIdx === -1) dateIdx = 1; // Column B
+        let rakeIdx = headers.findIndex(h => h.toLowerCase() === "rake no" || h.toLowerCase() === "rake");
+        if (rakeIdx === -1) rakeIdx = 2; // Column C
         const trainIdx = headers.indexOf("Train No");
         const userIdx = headers.indexOf("Data Entered By");
         const coachIdx = headers.indexOf("Coach No");
-        const seatIdx = headers.indexOf("Seat No") !== -1 ? headers.indexOf("Seat No") : headers.indexOf("Seat Number");
-        const refIdx = headers.indexOf("RM Reference No");
+        const seatIdx = headers.findIndex(h => h.toLowerCase().includes("seat"));
+        const refIdx = headers.findIndex(h => h.toLowerCase().includes("rm reference") || h.toLowerCase() === "rm ref");
         const mainCatIdx = headers.indexOf("Main Category");
         const subCatIdx = headers.indexOf("Sub Category");
         const descIdx = headers.indexOf("Complaint Description");
-        const actIdx = headers.indexOf("Action Taken Enroute");
+        const actIdx = headers.findIndex(h => h.toLowerCase().includes("action taken"));
         const depotIdx = headers.findIndex(h => String(h || "").toLowerCase().includes("depot"));
         const sseIdx = headers.findIndex(h => String(h || "").toLowerCase().includes("sse"));
 
+        const seenRmRefs = new Set();
         for (let i = 1; i < data2.length; i++) {
           const row = data2[i];
-          const rowDate = formatDateCell(row[dateIdx]);
-          const rowRake = String(row[rakeIdx] || "").trim();
+          const displayRow = displayData2[i] || [];
+          const rowDate = (displayRow[dateIdx] ? formatDateCell(displayRow[dateIdx], ss) : "") || formatDateCell(row[dateIdx], ss);
+          const rowRake = String(row[rakeIdx] || displayRow[rakeIdx] || "").trim();
+          const cleanRowRake = rowRake.replace(/\s+/g, "").toLowerCase();
+          const cleanQueryRake = queryRake.replace(/\s+/g, "").toLowerCase();
 
-          if (rowDate === queryDate && (!queryRake || rowRake.toLowerCase() === queryRake.toLowerCase())) {
+          if (rowDate === queryDate && (!queryRake || cleanRowRake === cleanQueryRake)) {
             found = true;
-            if (!basic.TrainNo && trainIdx !== -1) basic.TrainNo = String(row[trainIdx] || "").trim();
-            if (!basic.DataEnteredBy && userIdx !== -1) basic.DataEnteredBy = String(row[userIdx] || "").trim();
-            if (!basic.SSEName && sseIdx !== -1) basic.SSEName = String(row[sseIdx] || "").trim();
+            if (!basic.RakeNo && rowRake) basic.RakeNo = rowRake;
+            if (!basic.TrainNo && trainIdx !== -1) basic.TrainNo = String(row[trainIdx] || displayRow[trainIdx] || "").trim();
+            if (!basic.DataEnteredBy && userIdx !== -1) basic.DataEnteredBy = String(row[userIdx] || displayRow[userIdx] || "").trim();
+            if (!basic.SSEName && sseIdx !== -1) basic.SSEName = String(row[sseIdx] || displayRow[sseIdx] || "").trim();
+
+            const curRef = refIdx !== -1 ? String(row[refIdx] || displayRow[refIdx] || "").trim() : "";
+            const cleanCurRef = curRef ? curRef.replace(/\.0$/, "").replace(/\s+/g, "").toLowerCase() : "";
+            if (cleanCurRef) {
+              if (seenRmRefs.has(cleanCurRef)) {
+                // If already encountered this RM reference, merge depot attention if available
+                const existingItem = railMadad.find(item => item.RMReferenceNo && item.RMReferenceNo.replace(/\.0$/, "").replace(/\s+/g, "").toLowerCase() === cleanCurRef);
+                if (existingItem) {
+                  const dAtt = depotIdx !== -1 ? String(row[depotIdx] || displayRow[depotIdx] || "").trim() : "";
+                  if (dAtt && !existingItem.DepotAttention) {
+                    existingItem.DepotAttention = dAtt;
+                    existingItem.PitlineAttention = dAtt;
+                  }
+                }
+                continue;
+              }
+              seenRmRefs.add(cleanCurRef);
+            }
 
             railMadad.push({
-              CoachNo: coachIdx !== -1 ? String(row[coachIdx] || "").trim() : "",
-              SeatNo: seatIdx !== -1 ? String(row[seatIdx] || "").trim() : "",
-              RMReferenceNo: refIdx !== -1 ? String(row[refIdx] || "").trim() : "",
-              MainCategory: mainCatIdx !== -1 ? String(row[mainCatIdx] || "").trim() : "",
-              SubCategory: subCatIdx !== -1 ? String(row[subCatIdx] || "").trim() : "",
-              ComplaintDescription: descIdx !== -1 ? String(row[descIdx] || "").trim() : "",
-              ActionTaken: actIdx !== -1 ? String(row[actIdx] || "").trim() : "",
-              DepotAttention: depotIdx !== -1 ? String(row[depotIdx] || "").trim() : "",
-              PitlineAttention: depotIdx !== -1 ? String(row[depotIdx] || "").trim() : ""
+              CoachNo: coachIdx !== -1 ? String(row[coachIdx] || displayRow[coachIdx] || "").trim() : "",
+              SeatNo: seatIdx !== -1 ? String(row[seatIdx] || displayRow[seatIdx] || "").trim() : "",
+              RMReferenceNo: curRef,
+              MainCategory: mainCatIdx !== -1 ? String(row[mainCatIdx] || displayRow[mainCatIdx] || "").trim() : "",
+              SubCategory: subCatIdx !== -1 ? String(row[subCatIdx] || displayRow[subCatIdx] || "").trim() : "",
+              ComplaintDescription: descIdx !== -1 ? String(row[descIdx] || displayRow[descIdx] || "").trim() : "",
+              ActionTaken: actIdx !== -1 ? String(row[actIdx] || displayRow[actIdx] || "").trim() : "",
+              DepotAttention: depotIdx !== -1 ? String(row[depotIdx] || displayRow[depotIdx] || "").trim() : "",
+              PitlineAttention: depotIdx !== -1 ? String(row[depotIdx] || displayRow[depotIdx] || "").trim() : ""
             });
           }
         }
@@ -561,10 +601,13 @@ function doGet(e) {
     const sheet3 = getSheetCaseInsensitive(ss, "Detentions");
     if (sheet3) {
       const data3 = sheet3.getDataRange().getValues();
+      const displayData3 = sheet3.getDataRange().getDisplayValues();
       if (data3.length > 1) {
-        const headers = data3[0];
-        const dateIdx = headers.indexOf("Date");
-        const rakeIdx = headers.indexOf("Rake No");
+        const headers = data3[0].map(h => String(h || "").trim());
+        let dateIdx = headers.findIndex(h => h.toLowerCase() === "date");
+        if (dateIdx === -1) dateIdx = 1; // Column B
+        let rakeIdx = headers.findIndex(h => h.toLowerCase() === "rake no" || h.toLowerCase() === "rake");
+        if (rakeIdx === -1) rakeIdx = 2; // Column C
         const trainIdx = headers.indexOf("Train No");
         const userIdx = headers.indexOf("Data Entered By");
         const coachIdx = headers.indexOf("Coach No");
@@ -572,29 +615,33 @@ function doGet(e) {
         const fromIdx = headers.indexOf("Time From");
         const toIdx = headers.indexOf("Time To");
         const totalIdx = headers.indexOf("Total Detention");
-        const catIdx = headers.indexOf("Category") !== -1 ? headers.indexOf("Category") : headers.indexOf("Detention Category");
-        const descIdx = headers.indexOf("Issue Description");
-        const actIdx = headers.indexOf("Action Taken");
+        const catIdx = headers.findIndex(h => h.toLowerCase().includes("category"));
+        const descIdx = headers.findIndex(h => h.toLowerCase().includes("issue") || h.toLowerCase().includes("description"));
+        const actIdx = headers.findIndex(h => h.toLowerCase().includes("action"));
 
         for (let i = 1; i < data3.length; i++) {
           const row = data3[i];
-          const rowDate = formatDateCell(row[dateIdx]);
-          const rowRake = String(row[rakeIdx] || "").trim();
+          const displayRow = displayData3[i] || [];
+          const rowDate = (displayRow[dateIdx] ? formatDateCell(displayRow[dateIdx], ss) : "") || formatDateCell(row[dateIdx], ss);
+          const rowRake = String(row[rakeIdx] || displayRow[rakeIdx] || "").trim();
+          const cleanRowRake = rowRake.replace(/\s+/g, "").toLowerCase();
+          const cleanQueryRake = queryRake.replace(/\s+/g, "").toLowerCase();
 
-          if (rowDate === queryDate && (!queryRake || rowRake.toLowerCase() === queryRake.toLowerCase())) {
+          if (rowDate === queryDate && (!cleanQueryRake || cleanRowRake === cleanQueryRake)) {
             found = true;
-            if (!basic.TrainNo && trainIdx !== -1) basic.TrainNo = String(row[trainIdx] || "").trim();
-            if (!basic.DataEnteredBy && userIdx !== -1) basic.DataEnteredBy = String(row[userIdx] || "").trim();
+            if (!basic.RakeNo && rowRake) basic.RakeNo = rowRake;
+            if (!basic.TrainNo && trainIdx !== -1) basic.TrainNo = String(row[trainIdx] || displayRow[trainIdx] || "").trim();
+            if (!basic.DataEnteredBy && userIdx !== -1) basic.DataEnteredBy = String(row[userIdx] || displayRow[userIdx] || "").trim();
 
             detentions.push({
-              CoachNo: coachIdx !== -1 ? String(row[coachIdx] || "").trim() : "",
-              Station: stnIdx !== -1 ? String(row[stnIdx] || "").trim() : "",
+              CoachNo: coachIdx !== -1 ? String(row[coachIdx] || displayRow[coachIdx] || "").trim() : "",
+              Station: stnIdx !== -1 ? String(row[stnIdx] || displayRow[stnIdx] || "").trim() : "",
               TimeFrom: fromIdx !== -1 ? formatTimeCell(row[fromIdx]) : "",
               TimeTo: toIdx !== -1 ? formatTimeCell(row[toIdx]) : "",
-              TotalDetention: totalIdx !== -1 ? String(row[totalIdx] || "").trim() : "",
-              Category: catIdx !== -1 ? String(row[catIdx] || "").trim() : "",
-              IssueDescription: descIdx !== -1 ? String(row[descIdx] || "").trim() : "",
-              ActionTaken: actIdx !== -1 ? String(row[actIdx] || "").trim() : ""
+              TotalDetention: totalIdx !== -1 ? String(row[totalIdx] || displayRow[totalIdx] || "").trim() : "",
+              Category: catIdx !== -1 ? String(row[catIdx] || displayRow[catIdx] || "").trim() : "",
+              IssueDescription: descIdx !== -1 ? String(row[descIdx] || displayRow[descIdx] || "").trim() : "",
+              ActionTaken: actIdx !== -1 ? String(row[actIdx] || displayRow[actIdx] || "").trim() : ""
             });
           }
         }
@@ -1557,38 +1604,71 @@ function doPost(e) {
       const sseIdx = headers.findIndex(h => h.toLowerCase().includes("sse"));
 
       const allData = sheet.getDataRange().getValues();
+      const allDisplayData = sheet.getDataRange().getDisplayValues();
       let updatedCount = 0;
       let addedCount = 0;
       const matchedRowIndices = new Set();
+      const duplicateRowIndices = [];
+
+      function normalizeRef(val) {
+        if (val === null || val === undefined) return "";
+        let s = String(val).trim();
+        if (s.endsWith(".0")) s = s.slice(0, -2);
+        return s.replace(/\s+/g, "").toLowerCase();
+      }
+
+      // Build instant O(1) hash map of RM Reference No -> row indices in a single memory pass
+      const refRowMap = new Map();
+      if (refIdx !== -1) {
+        for (let r = 1; r < allData.length; r++) {
+          const rowRef = normalizeRef(allData[r][refIdx]);
+          if (rowRef) {
+            if (!refRowMap.has(rowRef)) {
+              refRowMap.set(rowRef, []);
+            }
+            refRowMap.get(rowRef).push(r);
+          }
+        }
+      }
 
       railMadad.forEach(rm => {
         const rmRef = String(rm.RMReferenceNo || "").trim();
+        const cleanRmRef = normalizeRef(rmRef);
         const rmCoach = String(rm.CoachNo || "").trim();
         const rmDesc = String(rm.ComplaintDescription || "").trim();
         const rmDepot = String(rm.DepotAttention || rm.PitlineAttention || "").trim();
 
         let matchedRowIdx = -1;
 
-        // Search for existing row matching this complaint for same Date & Rake
-        for (let r = 1; r < allData.length; r++) {
-          if (matchedRowIndices.has(r)) continue;
-
-          const row = allData[r];
-          const rowDate = formatDateCell(row[dateIdx]);
-          const rowRake = String(row[rakeIdx] || "").trim();
-
-          if (rowDate === dateStr && (!rakeStr || rowRake.toLowerCase() === rakeStr.toLowerCase())) {
-            const rowRef = refIdx !== -1 ? String(row[refIdx] || "").trim() : "";
-            const rowCoach = coachIdx !== -1 ? String(row[coachIdx] || "").trim() : "";
-            const rowDesc = descIdx !== -1 ? String(row[descIdx] || "").trim() : "";
-
-            if (rmRef && rowRef && rmRef.toLowerCase() === rowRef.toLowerCase()) {
+        // 1. PRIMARY MATCH: Instant O(1) Map lookup by unique RM Reference No
+        if (cleanRmRef && refRowMap.has(cleanRmRef)) {
+          const rowList = refRowMap.get(cleanRmRef);
+          for (let k = 0; k < rowList.length; k++) {
+            const r = rowList[k];
+            if (matchedRowIdx === -1 && !matchedRowIndices.has(r)) {
               matchedRowIdx = r;
-              break;
+            } else {
+              duplicateRowIndices.push(r);
             }
-            if (rmCoach && rowCoach && rmCoach.toLowerCase() === rowCoach.toLowerCase()) {
-              if (!rmRef && !rowRef) {
-                if (rmDesc && rowDesc && (rmDesc.toLowerCase() === rowDesc.toLowerCase() || rowDesc.toLowerCase().includes(rmDesc.toLowerCase()))) {
+          }
+        }
+
+        // 2. FALLBACK MATCH: If RM Reference No was empty, match by Date + Rake + Coach + Description
+        if (matchedRowIdx === -1 && !cleanRmRef) {
+          for (let r = 1; r < allData.length; r++) {
+            if (matchedRowIndices.has(r)) continue;
+
+            const row = allData[r];
+            const displayRow = allDisplayData[r] || [];
+            const rowDate = (displayRow[dateIdx] ? formatDateCell(displayRow[dateIdx], ss) : "") || formatDateCell(row[dateIdx], ss);
+            const rowRake = String(row[rakeIdx] || displayRow[rakeIdx] || "").trim();
+
+            if (rowDate === dateStr && (!rakeStr || rowRake.toLowerCase() === rakeStr.toLowerCase())) {
+              const rowCoach = coachIdx !== -1 ? String(row[coachIdx] || "").trim() : "";
+              const rowDesc = descIdx !== -1 ? String(row[descIdx] || "").trim() : "";
+
+              if (rmCoach && rowCoach && rmCoach.toLowerCase() === rowCoach.toLowerCase()) {
+                if (rmDesc && rowDesc && (rmDesc.toLowerCase() === rowDesc.toLowerCase() || rowDesc.toLowerCase().includes(rmDesc.toLowerCase()) || rmDesc.toLowerCase().includes(rowDesc.toLowerCase()))) {
                   matchedRowIdx = r;
                   break;
                 }
@@ -1598,19 +1678,30 @@ function doPost(e) {
         }
 
         if (matchedRowIdx !== -1) {
-          // Entry ALREADY AVAILABLE: update only changes
+          // Entry ALREADY SAVED in sheet: Overwrite any changes using 1 single batch write!
           matchedRowIndices.add(matchedRowIdx);
           const sheetRowNum = matchedRowIdx + 1;
 
-          if (depotIdx !== -1) sheet.getRange(sheetRowNum, depotIdx + 1).setValue(rmDepot);
-          if (sseIdx !== -1 && sseStr) sheet.getRange(sheetRowNum, sseIdx + 1).setValue(sseStr);
-          if (coachIdx !== -1 && rm.CoachNo) sheet.getRange(sheetRowNum, coachIdx + 1).setValue(rm.CoachNo);
-          if (seatIdx !== -1 && rm.SeatNo !== undefined) sheet.getRange(sheetRowNum, seatIdx + 1).setValue(rm.SeatNo || "");
-          if (refIdx !== -1 && rm.RMReferenceNo) sheet.getRange(sheetRowNum, refIdx + 1).setValue(rm.RMReferenceNo);
-          if (mainCatIdx !== -1 && rm.MainCategory) sheet.getRange(sheetRowNum, mainCatIdx + 1).setValue(rm.MainCategory);
-          if (subCatIdx !== -1 && rm.SubCategory) sheet.getRange(sheetRowNum, subCatIdx + 1).setValue(rm.SubCategory);
-          if (descIdx !== -1 && rm.ComplaintDescription) sheet.getRange(sheetRowNum, descIdx + 1).setValue(rm.ComplaintDescription);
-          if (actIdx !== -1 && rm.ActionTaken) sheet.getRange(sheetRowNum, actIdx + 1).setValue(rm.ActionTaken);
+          const targetRow = allData[matchedRowIdx].slice();
+          while (targetRow.length < headers.length) targetRow.push("");
+
+          if (dateIdx !== -1 && dateStr) targetRow[dateIdx] = dateStr;
+          if (rakeIdx !== -1 && rakeStr) targetRow[rakeIdx] = rakeStr;
+          if (trainIdx !== -1 && trainStr) targetRow[trainIdx] = trainStr;
+          if (userIdx !== -1 && (staffName || sseStr)) targetRow[userIdx] = staffName || sseStr;
+          if (coachIdx !== -1 && rm.CoachNo) targetRow[coachIdx] = rm.CoachNo;
+          if (seatIdx !== -1 && rm.SeatNo !== undefined) targetRow[seatIdx] = rm.SeatNo || "";
+          if (refIdx !== -1 && rm.RMReferenceNo) targetRow[refIdx] = rm.RMReferenceNo;
+          if (mainCatIdx !== -1 && rm.MainCategory) targetRow[mainCatIdx] = rm.MainCategory;
+          if (subCatIdx !== -1 && rm.SubCategory) targetRow[subCatIdx] = rm.SubCategory;
+          if (descIdx !== -1 && rm.ComplaintDescription) targetRow[descIdx] = rm.ComplaintDescription;
+          if (actIdx !== -1 && rm.ActionTaken) targetRow[actIdx] = rm.ActionTaken;
+          if (depotIdx !== -1) targetRow[depotIdx] = rmDepot;
+          if (sseIdx !== -1 && sseStr) targetRow[sseIdx] = sseStr;
+          if (tsIdx !== -1 && timestamp) targetRow[tsIdx] = timestamp;
+
+          // Single batch update for the entire row instead of multiple individual cell calls
+          sheet.getRange(sheetRowNum, 1, 1, targetRow.length).setValues([targetRow]);
 
           updatedCount++;
         } else {
@@ -1636,13 +1727,24 @@ function doPost(e) {
         }
       });
 
+      // Purge any preexisting duplicate rows for the same RM Reference No (from bottom to top)
+      let purgedCount = 0;
+      if (duplicateRowIndices.length > 0) {
+        const uniqueDups = Array.from(new Set(duplicateRowIndices)).sort((a, b) => b - a);
+        uniqueDups.forEach(rIdx => {
+          sheet.deleteRow(rIdx + 1);
+          purgedCount++;
+        });
+      }
+
       SpreadsheetApp.flush();
 
       return ContentService.createTextOutput(JSON.stringify({
         status: "success",
-        message: `Rail Madad feedback synced to sheet successfully (${updatedCount} updated, ${addedCount} added).`,
+        message: `Rail Madad feedback synced to sheet successfully (${updatedCount} updated, ${addedCount} added${purgedCount > 0 ? `, ${purgedCount} duplicate(s) purged` : ''}).`,
         updated: updatedCount,
-        added: addedCount
+        added: addedCount,
+        purged: purgedCount
       })).setMimeType(ContentService.MimeType.JSON);
     }
     // =========================================================================

@@ -5429,11 +5429,11 @@ async function loadRailMadadReportComplaints() {
     const btnText = btn.querySelector('span');
     const spinner = btn.querySelector('.spinner');
 
-    if (!date || !rake) {
+    if (!date) {
         Swal.fire({
             icon: 'warning',
-            title: 'Incomplete Details',
-            text: 'Please select Date and Rake Number before loading complaints.',
+            title: 'Date Required',
+            text: 'Please select a Date before loading complaints.',
             background: 'var(--surface)',
             color: 'var(--text-main)',
             confirmButtonColor: 'var(--primary)'
@@ -5448,7 +5448,7 @@ async function loadRailMadadReportComplaints() {
     statusEl.style.color = '#38bdf8';
 
     try {
-        const targetUrl = ARRIVAL_REPORT_WEB_APP_URL || getWebAppUrl(rake);
+        const targetUrl = ARRIVAL_REPORT_WEB_APP_URL || (rake ? getWebAppUrl(rake) : getWebAppUrl());
         const url = `${targetUrl}?action=get_arrival_report&password=${encodeURIComponent(currentPassword)}&date=${encodeURIComponent(date)}&rake=${encodeURIComponent(rake)}&train=${encodeURIComponent(train)}`;
         const response = await fetch(url);
         const result = await response.json();
@@ -5458,15 +5458,43 @@ async function loadRailMadadReportComplaints() {
             return;
         }
 
-        if (result.basic && result.basic.DataEnteredBy) {
-            const staffInput = document.getElementById('rmReportStaffInput');
-            if (staffInput) {
-                staffInput.value = result.basic.DataEnteredBy;
+        if (result.basic) {
+            if (result.basic.DataEnteredBy) {
+                const staffInput = document.getElementById('rmReportStaffInput');
+                if (staffInput) {
+                    staffInput.value = result.basic.DataEnteredBy;
+                }
+            }
+            if (result.basic.RakeNo && !rake) {
+                const rakeSelect = document.getElementById('rmReportRakeSelect');
+                if (rakeSelect) {
+                    rakeSelect.value = result.basic.RakeNo;
+                    if (typeof onRmReportRakeChange === 'function') {
+                        onRmReportRakeChange();
+                    }
+                }
+            }
+            if (result.basic.TrainNo) {
+                const trainSelect = document.getElementById('rmReportTrainSelect');
+                if (trainSelect && !trainSelect.value) {
+                    trainSelect.value = result.basic.TrainNo;
+                }
             }
         }
 
         const rawComplaints = (result.status === 'success' && result.railMadad) ? result.railMadad : [];
-        loadedRmReportComplaints = rawComplaints.filter(c => c && (c.RMReferenceNo || c.ComplaintDescription || c.CoachNo));
+        const seenRefs = new Set();
+        const uniqueComplaints = [];
+        rawComplaints.forEach(c => {
+            if (!c) return;
+            const ref = String(c.RMReferenceNo || '').trim().replace(/\.0$/, '').replace(/\s+/g, '').toLowerCase();
+            if (ref) {
+                if (seenRefs.has(ref)) return;
+                seenRefs.add(ref);
+            }
+            uniqueComplaints.push(c);
+        });
+        loadedRmReportComplaints = uniqueComplaints.filter(c => c && (c.RMReferenceNo || c.ComplaintDescription || c.CoachNo));
 
         renderRmReportSummaryList();
 
@@ -5481,11 +5509,12 @@ async function loadRailMadadReportComplaints() {
         const editorSec = document.getElementById('rmReportEditorSection');
         if (editorSec) editorSec.style.display = 'none';
 
+        const rakeDisplay = rake || (result.basic && result.basic.RakeNo ? result.basic.RakeNo : '');
         if (loadedRmReportComplaints.length > 0) {
-            statusEl.textContent = `Found ${loadedRmReportComplaints.length} Rail Madad complaint(s) for ${rake} on ${date}. Click "Generate Feedback Report" to proceed.`;
+            statusEl.textContent = `Found ${loadedRmReportComplaints.length} Rail Madad complaint(s)${rakeDisplay ? ' for ' + rakeDisplay : ''} on ${date}. Click "Generate Feedback Report" to proceed.`;
             statusEl.style.color = '#10b981';
         } else {
-            statusEl.textContent = `No Rail Madad complaints found for ${rake} on ${date}. Click "Generate Feedback Report" to create a manual report.`;
+            statusEl.textContent = `No Rail Madad complaints found${rakeDisplay ? ' for ' + rakeDisplay : ''} on ${date}. Click "Generate Feedback Report" to create a manual report.`;
             statusEl.style.color = 'var(--text-muted)';
         }
 
@@ -6666,16 +6695,28 @@ async function saveRailMadadFeedbackDetails(fromPdf = false) {
             SseName: sseName,
             Timestamp: new Date().toISOString()
         },
-        railMadad: rmReportEditorCards.map(c => ({
-            CoachNo: c.CoachNo || '',
-            SeatNo: c.SeatNo || '',
-            RMReferenceNo: c.RMReferenceNo || '',
-            MainCategory: c.MainCategory || '',
-            SubCategory: c.SubCategory || '',
-            ComplaintDescription: c.ComplaintDescription || '',
-            ActionTaken: c.ActionTaken || '',
-            DepotAttention: c.DepotAttention || c.PitlineAttention || ''
-        }))
+        railMadad: (() => {
+            const seenPayloadRefs = new Set();
+            const list = [];
+            (rmReportEditorCards || []).forEach(c => {
+                const ref = String(c.RMReferenceNo || '').trim().replace(/\.0$/, '').replace(/\s+/g, '').toLowerCase();
+                if (ref) {
+                    if (seenPayloadRefs.has(ref)) return;
+                    seenPayloadRefs.add(ref);
+                }
+                list.push({
+                    CoachNo: c.CoachNo || '',
+                    SeatNo: c.SeatNo || '',
+                    RMReferenceNo: c.RMReferenceNo || '',
+                    MainCategory: c.MainCategory || '',
+                    SubCategory: c.SubCategory || '',
+                    ComplaintDescription: c.ComplaintDescription || '',
+                    ActionTaken: c.ActionTaken || '',
+                    DepotAttention: c.DepotAttention || c.PitlineAttention || ''
+                });
+            });
+            return list;
+        })()
     };
 
     const btn = document.getElementById('rmSaveDetailsBtn');
