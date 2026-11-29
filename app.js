@@ -5269,6 +5269,8 @@ fetchMaintenanceCategories();
 
 let loadedRmReportComplaints = [];
 let rmReportEditorCards = [];
+let isRmLoadedFromSheet = false;
+let isRmSavedToSheet = false;
 
 function openRailMadadReport() {
     pushNavState({ screen: 'railMadadReport' });
@@ -5294,6 +5296,9 @@ function openRailMadadReport() {
 
     loadedRmReportComplaints = [];
     rmReportEditorCards = [];
+    isRmLoadedFromSheet = false;
+    isRmSavedToSheet = false;
+    savedRmEditorStateHash = '';
 
     // Keep date and form fields empty so user can select
     if (typeof rmReportDatePicker !== 'undefined' && rmReportDatePicker && typeof rmReportDatePicker.clear === 'function') {
@@ -5476,6 +5481,13 @@ async function loadRailMadadReportComplaints() {
             uniqueComplaints.push(c);
         });
         loadedRmReportComplaints = uniqueComplaints.filter(c => c && (c.RMReferenceNo || c.ComplaintDescription || c.CoachNo));
+        if (loadedRmReportComplaints.length > 0) {
+            isRmLoadedFromSheet = true;
+            isRmSavedToSheet = true;
+        } else {
+            isRmLoadedFromSheet = false;
+            isRmSavedToSheet = false;
+        }
 
         renderRmReportSummaryList();
 
@@ -5602,7 +5614,13 @@ async function openRmReportEditor() {
     if (typeof updateRmCacheStatusUI === 'function') {
         updateRmCacheStatusUI();
     }
-    savedRmEditorStateHash = getRmEditorStateHash();
+    if (isRmLoadedFromSheet && loadedRmReportComplaints.length > 0) {
+        savedRmEditorStateHash = getRmEditorStateHash();
+        isRmSavedToSheet = true;
+    } else {
+        savedRmEditorStateHash = '';
+        isRmSavedToSheet = false;
+    }
 
     const editorSec = document.getElementById('rmReportEditorSection');
     if (editorSec) {
@@ -6604,9 +6622,14 @@ function getRmEditorStateHash() {
     return JSON.stringify({ date, rake, train, staff, sse, cards });
 }
 
+function isRmEditorSaved() {
+    if (!isRmSavedToSheet || !savedRmEditorStateHash) return false;
+    return getRmEditorStateHash() === savedRmEditorStateHash;
+}
+window.isRmEditorSaved = isRmEditorSaved;
+
 function hasRmEditorChanges() {
-    if (!savedRmEditorStateHash) return false;
-    return getRmEditorStateHash() !== savedRmEditorStateHash;
+    return !isRmEditorSaved();
 }
 window.hasRmEditorChanges = hasRmEditorChanges;
 
@@ -6727,6 +6750,8 @@ async function saveRailMadadFeedbackDetails(fromPdf = false) {
 
         if (result.status === 'success') {
             savedRmEditorStateHash = getRmEditorStateHash();
+            isRmSavedToSheet = true;
+            isRmLoadedFromSheet = true;
             if (!fromPdf) {
                 Swal.fire({
                     icon: 'success',
@@ -6820,32 +6845,29 @@ async function generateRailMadadFeedbackPdf() {
         return;
     }
 
-    // If user has made changes, prompt them to save first
-    if (hasRmEditorChanges()) {
+    // Allow to generate PDF only if data is saved in Google Sheet
+    // If previous data was loaded and no change was made, it is already saved so generate PDF directly without demanding to save
+    if (!isRmEditorSaved()) {
         const confirmSave = await Swal.fire({
-            icon: 'question',
-            title: 'Unsaved Changes',
-            text: 'You have unsaved changes in the feedback report. Would you like to save them to the Rail Madad sheet before generating the PDF?',
-            showDenyButton: true,
+            icon: 'info',
+            title: 'Save Required Before Generating PDF',
+            text: 'Please save your feedback details to Google Sheet before generating the PDF report.',
             showCancelButton: true,
             confirmButtonText: '💾 Save & Generate PDF',
-            denyButtonText: 'Generate Without Saving',
             cancelButtonText: 'Cancel',
             confirmButtonColor: '#10b981',
-            denyButtonColor: '#64748b',
+            cancelButtonColor: '#64748b',
             background: 'var(--surface)',
             color: 'var(--text-main)'
         });
 
-        if (confirmSave.isDismissed) {
-            return;
+        if (!confirmSave.isConfirmed) {
+            return; // Only allow generating PDF if data is saved
         }
 
-        if (confirmSave.isConfirmed) {
-            const saved = await saveRailMadadFeedbackDetails(true);
-            if (!saved) {
-                return; // Stop if saving failed
-            }
+        const saved = await saveRailMadadFeedbackDetails(true);
+        if (!saved) {
+            return; // Stop if saving failed
         }
     }
 
