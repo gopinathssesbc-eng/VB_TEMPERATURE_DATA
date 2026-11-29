@@ -5309,6 +5309,10 @@ function openRailMadadReport() {
 
     const staffInput = document.getElementById('rmReportStaffInput');
     if (staffInput) staffInput.value = '';
+    const staffBadge = document.getElementById('rmReportStaffResultBadge');
+    if (staffBadge) staffBadge.style.display = 'none';
+    const staffInfoBox = document.getElementById('rmEditorStaffInfoBox');
+    if (staffInfoBox) staffInfoBox.style.display = 'none';
     const editorSup = document.getElementById('rmEditorSupervisorInput');
     if (editorSup) editorSup.value = '';
 
@@ -5461,11 +5465,29 @@ async function loadRailMadadReportComplaints() {
             return;
         }
 
-        if (result.basic && result.basic.DataEnteredBy) {
-            const staffInput = document.getElementById('rmReportStaffInput');
-            if (staffInput) {
-                staffInput.value = result.basic.DataEnteredBy;
+        const staffName = (result.basic && result.basic.DataEnteredBy) ? String(result.basic.DataEnteredBy).trim() : '';
+        const staffInput = document.getElementById('rmReportStaffInput');
+        if (staffInput) {
+            staffInput.value = staffName;
+        }
+
+        const staffResultBadge = document.getElementById('rmReportStaffResultBadge');
+        const staffResultName = document.getElementById('rmReportStaffResultName');
+        if (staffResultBadge && staffResultName) {
+            if (staffName) {
+                staffResultName.textContent = staffName;
+                staffResultBadge.style.display = 'flex';
+            } else {
+                staffResultName.textContent = 'Not specified in Google Sheet';
+                staffResultBadge.style.display = 'flex';
             }
+        }
+
+        const staffInfoBox = document.getElementById('rmEditorStaffInfoBox');
+        const staffNameDisplay = document.getElementById('rmEditorStaffNameDisplay');
+        if (staffInfoBox && staffNameDisplay) {
+            staffNameDisplay.textContent = staffName || '(Not specified)';
+            staffInfoBox.style.display = 'flex';
         }
 
         const rawComplaints = (result.status === 'success' && result.railMadad) ? result.railMadad : [];
