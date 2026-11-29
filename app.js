@@ -158,7 +158,6 @@ const arrivalDatePicker = flatpickr("#arrivalDateInput", {
 // Initialize Calendar for Rail Madad Feedback Report
 const rmReportDatePicker = flatpickr("#rmReportDateInput", {
     dateFormat: "d-m-Y",
-    defaultDate: "today",
     disableMobile: "true",
     theme: "dark",
     maxDate: "today",
@@ -5296,12 +5295,12 @@ function openRailMadadReport() {
     loadedRmReportComplaints = [];
     rmReportEditorCards = [];
 
-    // Reset date to today
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    const todayStr = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}`;
+    // Keep date and form fields empty so user can select
+    if (typeof rmReportDatePicker !== 'undefined' && rmReportDatePicker && typeof rmReportDatePicker.clear === 'function') {
+        rmReportDatePicker.clear();
+    }
     const dateInput = document.getElementById('rmReportDateInput');
-    if (dateInput) dateInput.value = todayStr;
+    if (dateInput) dateInput.value = '';
 
     const staffInput = document.getElementById('rmReportStaffInput');
     if (staffInput) staffInput.value = '';
@@ -5327,35 +5326,30 @@ function populateRmReportDropdowns() {
         : DEFAULT_DROPDOWN_DATA.rakeNos;
 
     if (rakeSelect) {
-        const currentRake = rakeSelect.value;
         let html = '<option value="">-- Select Rake --</option>';
         rakes.forEach(r => {
-            const sel = (r === currentRake) ? 'selected' : '';
-            html += `<option value="${r}" ${sel}>${r}</option>`;
+            html += `<option value="${r}">${r}</option>`;
         });
         rakeSelect.innerHTML = html;
-        if (currentRake && rakes.includes(currentRake)) {
-            rakeSelect.value = currentRake;
-        } else if (rakes.length > 0) {
-            rakeSelect.value = rakes[0];
-        }
+        rakeSelect.value = '';
     }
 
     if (trainSelect) {
-        const currentTrain = trainSelect.value;
         const trains = (cachedDropdownData.trainNos && cachedDropdownData.trainNos.length > 0)
             ? cachedDropdownData.trainNos
             : DEFAULT_DROPDOWN_DATA.trainNos;
 
         let html = '<option value="">-- Select Train --</option>';
         trains.forEach(t => {
-            const sel = (t === currentTrain) ? 'selected' : '';
-            html += `<option value="${t}" ${sel}>${t}</option>`;
+            html += `<option value="${t}">${t}</option>`;
         });
-        const otherSel = (currentTrain === 'Other') ? 'selected' : '';
-        html += `<option value="Other" ${otherSel}>Other (Enter Train No)</option>`;
+        html += '<option value="Other">Other (Enter Train No)</option>';
         trainSelect.innerHTML = html;
+        trainSelect.value = '';
     }
+
+    const otherGroup = document.getElementById('rmReportOtherTrainGroup');
+    if (otherGroup) otherGroup.style.display = 'none';
 
     handleRmReportRakeChange();
 }
@@ -5371,10 +5365,14 @@ function handleRmReportRakeChange() {
         "IC2015": "26651/2"
     };
 
-    if (trainSelect && defaultTrains[selectedRake]) {
-        trainSelect.value = defaultTrains[selectedRake];
-        const otherGroup = document.getElementById('rmReportOtherTrainGroup');
-        if (otherGroup) otherGroup.style.display = 'none';
+    if (trainSelect) {
+        if (selectedRake && defaultTrains[selectedRake]) {
+            trainSelect.value = defaultTrains[selectedRake];
+            const otherGroup = document.getElementById('rmReportOtherTrainGroup');
+            if (otherGroup) otherGroup.style.display = 'none';
+        } else if (!selectedRake) {
+            trainSelect.value = '';
+        }
     }
 
     const wrapper = document.getElementById('rmReportContentWrapper');
@@ -5458,27 +5456,10 @@ async function loadRailMadadReportComplaints() {
             return;
         }
 
-        if (result.basic) {
-            if (result.basic.DataEnteredBy) {
-                const staffInput = document.getElementById('rmReportStaffInput');
-                if (staffInput) {
-                    staffInput.value = result.basic.DataEnteredBy;
-                }
-            }
-            if (result.basic.RakeNo && !rake) {
-                const rakeSelect = document.getElementById('rmReportRakeSelect');
-                if (rakeSelect) {
-                    rakeSelect.value = result.basic.RakeNo;
-                    if (typeof onRmReportRakeChange === 'function') {
-                        onRmReportRakeChange();
-                    }
-                }
-            }
-            if (result.basic.TrainNo) {
-                const trainSelect = document.getElementById('rmReportTrainSelect');
-                if (trainSelect && !trainSelect.value) {
-                    trainSelect.value = result.basic.TrainNo;
-                }
+        if (result.basic && result.basic.DataEnteredBy) {
+            const staffInput = document.getElementById('rmReportStaffInput');
+            if (staffInput) {
+                staffInput.value = result.basic.DataEnteredBy;
             }
         }
 
