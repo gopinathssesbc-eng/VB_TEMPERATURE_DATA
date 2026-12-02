@@ -369,29 +369,59 @@ function doGet(e) {
         }
 
         if (maintDefectCol !== -1 && maintDefectCol < row0.length) {
-          // Read main categories from Column G rows 2..
+          // Collect valid main categories from Column G rows 2..
+          const isNumericTokenBucket = (key, items) => {
+            if (!/^\d+$/.test(String(key || "").trim())) return false;
+            if (!Array.isArray(items) || items.length === 0) return true;
+            return items.every(x => /^\d+$/.test(String(x || "").trim()));
+          };
+
           for (let r = 1; r < dropData.length; r++) {
             const mCat = String(dropData[r][maintDefectCol] || "").trim();
-            if (mCat && !categories[mCat]) {
+            if (mCat && !/^\d+$/.test(mCat) && !categories[mCat]) {
               categories[mCat] = [];
             }
           }
 
-          // Read subcategories from columns to the right of maintDefectCol
+          // Read subcategories ONLY from maintenance subcategory columns to the right of maintDefectCol
+          // (Explicitly skip "Staff Token No" or any other unrelated dropdown columns)
           for (let c = maintDefectCol + 1; c < dropData[0].length; c++) {
+            const colHeader = row0Lower[c] || "";
+            if (colHeader.includes("token") || colHeader.includes("staff") || colHeader.includes("train") || colHeader.includes("rake") || colHeader.includes("detention") || colHeader.includes("rm ")) {
+              continue;
+            }
+            if (colHeader && !colHeader.includes("maint") && !colHeader.includes("sub")) {
+              continue;
+            }
+
             const mainCatName = String(dropData[1] ? dropData[1][c] : "").trim();
             if (!mainCatName) continue;
+
+            // If column header is blank, only accept columns matching a known main category name
+            if (!colHeader && !categories[mainCatName] && /^\d+$/.test(mainCatName)) {
+              continue;
+            }
+
+            const subItems = [];
+            for (let r = 2; r < dropData.length; r++) {
+              const subItem = String(dropData[r][c] || "").trim();
+              if (subItem && !subItems.includes(subItem)) {
+                subItems.push(subItem);
+              }
+            }
+
+            if (isNumericTokenBucket(mainCatName, subItems)) {
+              continue;
+            }
 
             if (!categories[mainCatName]) {
               categories[mainCatName] = [];
             }
-
-            for (let r = 2; r < dropData.length; r++) {
-              const subItem = String(dropData[r][c] || "").trim();
-              if (subItem && !categories[mainCatName].includes(subItem)) {
+            subItems.forEach(subItem => {
+              if (!categories[mainCatName].includes(subItem)) {
                 categories[mainCatName].push(subItem);
               }
-            }
+            });
           }
         }
       }
@@ -405,7 +435,7 @@ function doGet(e) {
         for (let i = 1; i < mData.length; i++) {
           const mainCat = String(mData[i][0] || "").trim();
           const subCat = String(mData[i][1] || "").trim();
-          if (!mainCat) continue;
+          if (!mainCat || /^\d+$/.test(mainCat)) continue;
           if (!categories[mainCat]) categories[mainCat] = [];
           if (subCat && !categories[mainCat].includes(subCat)) {
             categories[mainCat].push(subCat);
@@ -863,7 +893,18 @@ function doPost(e) {
       }
 
       const ss = SpreadsheetApp.getActiveSpreadsheet();
-      const categories = request.categories || {};
+      const rawCategories = request.categories || {};
+      const categories = {};
+      Object.keys(rawCategories).forEach(k => {
+        const key = String(k || "").trim();
+        if (!key) return;
+        const items = Array.isArray(rawCategories[k]) ? rawCategories[k] : [];
+        // Guard against staff tokens accidentally captured as a numeric category (e.g. "222": ["261", ...])
+        if (/^\d+$/.test(key) && (items.length === 0 || items.every(x => /^\d+$/.test(String(x || "").trim())))) {
+          return;
+        }
+        categories[key] = items;
+      });
       const mainCatNames = Object.keys(categories);
 
       // 1. Update "drop down data" sheet columns G, H, I, J...
@@ -879,13 +920,33 @@ function doPost(e) {
           dropSheet.getRange(1, maintDefectCol + 1).setValue("Maintenance defect category");
         }
 
-        let staffColIdx = headersLower.findIndex(h => h.includes("token") || h.includes("staff"));
-        const maxRows = Math.max(dropSheet.getMaxRows(), 40);
-        const lastCol = Math.max(dropSheet.getLastColumn(), maintDefectCol + mainCatNames.length + 3);
-        for (let c = maintDefectCol; c < lastCol; c++) {
-          if (c !== staffColIdx) {
-            dropSheet.getRange(2, c + 1, maxRows - 1, 1).clearContent();
+        // Identify all protected non-maintenance columns to the right of maintDefectCol (e.g. Staff Token No)
+        const isProtectedCol = (colIdx) => {
+          if (colIdx >= headersLower.length) return false;
+          const h = headersLower[colIdx] || "";
+          if (!h) return false;
+          return !(h.includes("maint") || h.includes("sub"));
+        };
+
+        const rowsToClear = Math.max(dropSheet.getLastRow(), dropSheet.getMaxRows(), 40);
+        const scanEndCol = Math.max(dropSheet.getLastColumn(), maintDefectCol + mainCatNames.length + 5);
+        const availableSubCols = [];
+
+        for (let c = maintDefectCol; c < scanEndCol; c++) {
+          if (c === maintDefectCol) {
+            dropSheet.getRange(2, c + 1, rowsToClear - 1, 1).clearContent();
+          } else if (!isProtectedCol(c)) {
+            dropSheet.getRange(2, c + 1, rowsToClear - 1, 1).clearContent();
+            availableSubCols.push(c);
           }
+        }
+        // Guarantee enough target columns even if protected columns sit nearby
+        let nextExtraCol = scanEndCol;
+        while (availableSubCols.length < mainCatNames.length) {
+          if (!isProtectedCol(nextExtraCol)) {
+            availableSubCols.push(nextExtraCol);
+          }
+          nextExtraCol++;
         }
 
         // Set Main Category Column (Col G)
@@ -895,9 +956,9 @@ function doPost(e) {
           dropSheet.getRange(2, maintDefectCol + 1, colMatrix.length, 1).setValues(colMatrix);
         }
 
-        // Set Subcategory Columns (Col H, Col I, Col J...)
+        // Set Subcategory Columns (skipping Staff Token No or other protected columns)
         mainCatNames.forEach((mainName, idx) => {
-          const targetCol = maintDefectCol + 1 + idx;
+          const targetCol = availableSubCols[idx];
           dropSheet.getRange(1, targetCol + 1).setValue("Maintenence sub category");
           dropSheet.getRange(2, targetCol + 1).setValue(mainName);
 
@@ -910,19 +971,20 @@ function doPost(e) {
         SpreadsheetApp.flush();
       }
 
-      // 2. Also keep "Maintenance Categories" sheet synced as secondary table
+      // 2. Also keep "Maintenance Categories" sheet synced as secondary table (batch write)
       let maintSheet = getSheetCaseInsensitive(ss, "Maintenance Categories");
       if (!maintSheet) {
         maintSheet = ss.insertSheet("Maintenance Categories");
       }
       maintSheet.clearContents();
-      maintSheet.appendRow(["Main Category", "Sub Category"]);
+      const maintRows = [["Main Category", "Sub Category"]];
       mainCatNames.forEach(mainName => {
         const subList = categories[mainName] || [];
         subList.forEach(subItem => {
-          maintSheet.appendRow([mainName, subItem]);
+          maintRows.push([mainName, subItem]);
         });
       });
+      maintSheet.getRange(1, 1, maintRows.length, 2).setValues(maintRows);
       SpreadsheetApp.flush();
 
       return ContentService.createTextOutput(JSON.stringify({
@@ -1329,7 +1391,17 @@ function doPost(e) {
       const trainStr = String(basic.TrainNo || "").trim();
       const sseStr = String(basic.SseName || "").trim();
       const timestamp = String(basic.Timestamp || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss"));
-      const remarks = request.remarks || [];
+      const rawRemarks = request.remarks || [];
+      const remarks = rawRemarks.filter(rem => {
+        if (!rem) return false;
+        const c = String(rem.CoachNo || "").trim().toLowerCase();
+        const d = String(rem.DefectDescription || "").trim().toLowerCase();
+        const mc = String(rem.MainCategory || "").trim();
+        const sc = String(rem.SubCategory || "").trim();
+        if (c === "nil" || c === "none" || c === "-") return false;
+        if (!mc && !sc && (!d || d === "nil" || d === "no maintenance remarks reported")) return false;
+        return true;
+      });
       const pendingUpdates = request.pendingUpdates || [];
 
       let sheet = getSheetCaseInsensitive(ss, "Maintenance Remarks");
@@ -1498,22 +1570,17 @@ function doPost(e) {
           const genId = rem.DefectId || ("DEF_" + new Date().getTime() + "_" + rIdx);
           sheet.appendRow(buildMaintRow(rem, genId));
         });
-      } else {
-        const nilRem = {
-          CoachNo: "NIL",
-          MainCategory: "",
-          SubCategory: "",
-          DefectDescription: "No Maintenance Remarks Reported",
-          AttentionGiven: "",
-          AttentionStatus: "Attended",
-          AttendedDate: dateStr
-        };
-        sheet.appendRow(buildMaintRow(nilRem, "NIL"));
       }
+
+      const msgText = remarks.length > 0
+        ? `Saved ${remarks.length} remark(s) and updated ${pendingUpdates.length} pending defect(s) for ${rakeStr} on ${dateStr}`
+        : (pendingUpdates.length > 0
+          ? `Updated ${pendingUpdates.length} pending defect(s) for ${rakeStr} on ${dateStr} (no new NIL entry added)`
+          : `Maintenance remarks are NIL — no entry added to Google Sheet for ${rakeStr} on ${dateStr}`);
 
       return ContentService.createTextOutput(JSON.stringify({
         status: "success",
-        message: `Saved ${remarks.length} remark(s) and updated ${pendingUpdates.length} pending defect(s) for ${rakeStr} on ${dateStr}`,
+        message: msgText,
         count: remarks.length,
         pendingUpdated: pendingUpdates.length
       })).setMimeType(ContentService.MimeType.JSON);

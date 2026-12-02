@@ -3405,12 +3405,29 @@ const DEFAULT_MAINTENANCE_CATEGORIES = {
     ]
 };
 
+function sanitizeMaintenanceCategories(rawCategories) {
+    if (!rawCategories || typeof rawCategories !== 'object') {
+        return JSON.parse(JSON.stringify(DEFAULT_MAINTENANCE_CATEGORIES));
+    }
+    const clean = {};
+    Object.keys(rawCategories).forEach(k => {
+        const key = String(k || '').trim();
+        if (!key) return;
+        const items = Array.isArray(rawCategories[k]) ? rawCategories[k] : [];
+        if (/^\d+$/.test(key) && (items.length === 0 || items.every(x => /^\d+$/.test(String(x || '').trim())))) {
+            return;
+        }
+        clean[key] = items;
+    });
+    return Object.keys(clean).length > 0 ? clean : JSON.parse(JSON.stringify(DEFAULT_MAINTENANCE_CATEGORIES));
+}
+
 let cachedMaintenanceCategories = (() => {
     try {
         const stored = localStorage.getItem('vb_maint_categories');
         if (stored) {
             const parsed = JSON.parse(stored);
-            if (parsed && typeof parsed === 'object') return parsed;
+            if (parsed && typeof parsed === 'object') return sanitizeMaintenanceCategories(parsed);
         }
     } catch (e) {}
     return JSON.parse(JSON.stringify(DEFAULT_MAINTENANCE_CATEGORIES));
@@ -3422,7 +3439,7 @@ async function fetchMaintenanceCategories() {
         const res = await fetch(`${targetUrl}?action=get_maintenance_categories`);
         const result = await res.json();
         if (result && result.status === 'success' && result.categories) {
-            cachedMaintenanceCategories = result.categories;
+            cachedMaintenanceCategories = sanitizeMaintenanceCategories(result.categories);
             try {
                 localStorage.setItem('vb_maint_categories', JSON.stringify(cachedMaintenanceCategories));
             } catch (e) {}
@@ -3632,6 +3649,7 @@ function autoPopulatePendingModalMake(force = false) {
 window.autoPopulatePendingModalMake = autoPopulatePendingModalMake;
 
 let isMaintenanceRemarksSaved = false;
+let loadedMaintHadSheetRows = false;
 
 const maintScreenEl = document.getElementById('maintenanceRemarksScreen');
 if (maintScreenEl) {
@@ -3677,6 +3695,7 @@ function clearMaintForm() {
     const container = document.getElementById('maintEntriesContainer');
     if (container) container.innerHTML = '';
     isMaintenanceRemarksSaved = false;
+    loadedMaintHadSheetRows = false;
 }
 
 function populateMaintDropdowns() {
@@ -4938,6 +4957,7 @@ async function loadMaintenanceRemarks() {
             }
 
             if (result.remarks && result.remarks.length > 0) {
+                loadedMaintHadSheetRows = true;
                 result.remarks.forEach(r => {
                     if (!r.Make) r.Make = getRakeMake(rake, r.MainCategory, r.SubCategory);
                     addMaintRemarkCard(r);
@@ -4945,23 +4965,21 @@ async function loadMaintenanceRemarks() {
                 statusEl.textContent = `Loaded ${result.remarks.length} remark(s) for ${rake} on ${date}. (${filteredPending.length} pending from earlier dates)`;
                 statusEl.style.color = '#10b981';
             } else {
+                loadedMaintHadSheetRows = false;
                 updateMaintCount();
                 statusEl.textContent = `No defects reported for ${date}. (${filteredPending.length} pending from earlier dates)`;
                 statusEl.style.color = '#10b981';
             }
             isMaintenanceRemarksSaved = true;
         } else {
+            loadedMaintHadSheetRows = false;
             updateMaintCount();
             const pendingCount = filteredPending.length;
             statusEl.textContent = pendingCount > 0 
                 ? `Found ${pendingCount} pending defect(s) from earlier dates for ${rake}. Click "+ Add New Defect" to add a new remark.`
                 : `No existing records for ${rake} on ${date}. Click "+ Add New Defect" to add a remark.`;
             statusEl.style.color = 'var(--text-muted)';
-            if (pendingCount > 0) {
-                isMaintenanceRemarksSaved = true;
-            } else {
-                isMaintenanceRemarksSaved = false;
-            }
+            isMaintenanceRemarksSaved = true;
         }
 
         document.getElementById('maintEntriesWrapper').style.display = 'block';
@@ -5167,6 +5185,41 @@ async function saveMaintenanceRemarks() {
     const spinner = btn.querySelector('.spinner');
     const statusEl = document.getElementById('maintSaveStatus');
 
+    const nonNilRemarks = remarks.filter(r => {
+        const c = String(r.CoachNo || '').trim().toLowerCase();
+        const d = String(r.DefectDescription || '').trim().toLowerCase();
+        const mc = String(r.MainCategory || '').trim();
+        const sc = String(r.SubCategory || '').trim();
+        if (c === 'nil' || c === 'none' || c === '-') return false;
+        if (!mc && !sc && (!d || d === 'nil' || d === 'no maintenance remarks reported')) return false;
+        return true;
+    });
+
+    // If Maintenance Remarks are NIL (0 remarks) and no pending updates and nothing saved to clear
+    if (nonNilRemarks.length === 0 && pendingUpdates.length === 0 && !loadedMaintHadSheetRows) {
+        isMaintenanceRemarksSaved = true;
+        statusEl.textContent = '✓ Maintenance remarks are NIL — no entry made in Google Sheet.';
+        statusEl.style.color = '#10b981';
+
+        Swal.fire({
+            icon: 'info',
+            title: 'No Sheet Entry Needed',
+            html: `<p style="margin: 0.3rem 0;">Maintenance remarks are <strong>NIL</strong> for <strong>${date}</strong>, so no entry was added to Google Sheet.</p>`,
+            showCancelButton: true,
+            confirmButtonText: '📄 Generate PDF & Share',
+            cancelButtonText: 'Done',
+            confirmButtonColor: '#14b8a6',
+            cancelButtonColor: 'rgba(255, 255, 255, 0.15)',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        }).then((choice) => {
+            if (choice.isConfirmed) {
+                generateMaintenanceRemarksPdf();
+            }
+        });
+        return;
+    }
+
     btn.disabled = true;
     btnText.textContent = 'Saving to Google Sheets...';
     spinner.classList.remove('hidden');
@@ -5187,7 +5240,7 @@ async function saveMaintenanceRemarks() {
             SseName: sse,
             Timestamp: timestamp
         },
-        remarks: remarks,
+        remarks: nonNilRemarks,
         pendingUpdates: pendingUpdates
     };
 
@@ -5207,6 +5260,7 @@ async function saveMaintenanceRemarks() {
 
         if (result.status === 'success') {
             isMaintenanceRemarksSaved = true;
+            loadedMaintHadSheetRows = nonNilRemarks.length > 0;
             // ONLY AFTER SAVE: shift attended pending defect cards into Section 1 on screen
             if (newlyAttendedFromPending.length > 0) {
                 newlyAttendedFromPending.forEach(item => {
@@ -5216,14 +5270,18 @@ async function saveMaintenanceRemarks() {
                 renderPendingRemarks(loadedPendingRemarks);
             }
 
-            statusEl.textContent = `✓ Successfully saved ${remarks.length} remark(s) & updated pending defects!`;
+            if (nonNilRemarks.length > 0) {
+                statusEl.textContent = `✓ Successfully saved ${nonNilRemarks.length} remark(s) & updated pending defects!`;
+            } else {
+                statusEl.textContent = `✓ Maintenance remarks are NIL — no NIL entry added to Google Sheet${pendingUpdates.length > 0 ? ` (${pendingUpdates.length} pending defect(s) updated)` : ''}.`;
+            }
             statusEl.style.color = '#10b981';
 
             Swal.fire({
                 icon: 'success',
                 title: 'Saved Successfully',
                 html: `
-                    <p style="margin: 0.3rem 0;">${remarks.length} remark(s) saved for <strong>${date}</strong>.</p>
+                    <p style="margin: 0.3rem 0;">${nonNilRemarks.length > 0 ? `${nonNilRemarks.length} remark(s) saved for <strong>${date}</strong>.` : `No NIL remark entry added to Google Sheet for <strong>${date}</strong>.`}</p>
                     ${newlyAttendedFromPending.length > 0 ? `<p style="margin: 0.3rem 0; color: #34d399;">✓ ${newlyAttendedFromPending.length} resolved defect(s) shifted to Section 1.</p>` : ''}
                 `,
                 showCancelButton: true,
@@ -7940,6 +7998,7 @@ async function saveCategoriesToSheet() {
         const targetUrl = ARRIVAL_REPORT_WEB_APP_URL || OLD_WEB_APP_URL;
 
         if (settingsEditState.activeCategory === 'maintenanceCategories') {
+            settingsEditState.maintenanceCategories = sanitizeMaintenanceCategories(settingsEditState.maintenanceCategories);
             const payload = {
                 action: "save_maintenance_categories",
                 password: currentPassword,
@@ -7958,7 +8017,9 @@ async function saveCategoriesToSheet() {
             const result = await response.json();
 
             if (result && result.status === "success") {
-                cachedMaintenanceCategories = JSON.parse(JSON.stringify(settingsEditState.maintenanceCategories));
+                const finalCats = sanitizeMaintenanceCategories(result.categories || settingsEditState.maintenanceCategories);
+                settingsEditState.maintenanceCategories = JSON.parse(JSON.stringify(finalCats));
+                cachedMaintenanceCategories = JSON.parse(JSON.stringify(finalCats));
                 try {
                     localStorage.setItem('vb_maint_categories', JSON.stringify(cachedMaintenanceCategories));
                 } catch (e) {}
