@@ -5,6 +5,7 @@ const OLD_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzG9U7ml4EihL5q
 const NEW_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzJmNFmQddCZpDBEWWJB2f4oorGghmZ4hEifcGwqUpMR0lrRjGvx1QlMy2mFnEEF-scYQ/exec";
 const IC2006_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxUacggoRnVVnpsQik52XBaMv9Aj9X1Fdw5f7rbK-bjsqrcmZR7vDsMnZIwfJU_zsPbuQ/exec"; // Update this with the IC2006 script deployed Web App URL
 const ARRIVAL_REPORT_WEB_APP_URL = OLD_WEB_APP_URL; // Google Apps Script Web App URL for Arrival Report
+const FAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwGrEDXMxJ-hYNAQ7Coi65yoYOdrOGs7DPS6g4sf0xFpsdVc0o-eKGsyt__cdR536vo8Q/exec"; // Deployed FAULT_appscript Web App URL for "VB fault code" sheet
 
 function getWebAppUrl(train) {
     if (train === "IC2006") return IC2006_WEB_APP_URL;
@@ -177,6 +178,26 @@ const rmReportDatePicker = flatpickr("#rmReportDateInput", {
     }
 });
 
+// Initialize Calendar for LocoNet Fault Data
+const lnDatePicker = flatpickr("#lnDateInput", {
+    dateFormat: "d-m-Y",
+    defaultDate: "today",
+    disableMobile: "true",
+    theme: "dark",
+    maxDate: "today",
+    onChange: function () {
+        const wrapper = document.getElementById('lnResultsWrapper');
+        if (wrapper && wrapper.style.display !== 'none') {
+            wrapper.style.display = 'none';
+            const status = document.getElementById('lnLoadStatus');
+            if (status) {
+                status.textContent = 'Date changed. Click "Load All Faults for Day" to fetch records.';
+                status.style.color = 'var(--text-muted)';
+            }
+        }
+    }
+});
+
 // ============================================================================
 // ANDROID HARDWARE BACK BUTTON & NAVIGATION HISTORY MANAGER
 // ============================================================================
@@ -285,7 +306,7 @@ function handleAppBack() {
     // 1. Close SweetAlert modal if open
     if (window.Swal && typeof Swal.isVisible === 'function' && Swal.isVisible()) {
         Swal.close();
-        try { history.pushState({ screen: 'retained' }, ''); } catch (e) {}
+        try { history.pushState({ screen: 'retained' }, ''); } catch (e) { }
         return true;
     }
 
@@ -312,7 +333,7 @@ function handleAppBack() {
             if (searchInput) searchInput.value = '';
             const currentFolder = manualsBrowserState.stack && manualsBrowserState.stack[manualsBrowserState.stack.length - 1];
             if (currentFolder) fetchAndRenderFolder(currentFolder.id);
-            try { history.pushState({ screen: 'manualsFolder' }, ''); } catch (e) {}
+            try { history.pushState({ screen: 'manualsFolder' }, ''); } catch (e) { }
             return true;
         }
         if (typeof manualsBrowserState !== 'undefined' && manualsBrowserState.stack && manualsBrowserState.stack.length > 1) {
@@ -331,6 +352,7 @@ function handleAppBack() {
     const arrivalReportScreen = document.getElementById('arrivalReportScreen');
     const maintScreen = document.getElementById('maintenanceRemarksScreen');
     const rmReportScreen = document.getElementById('railMadadReportScreen');
+    const loconetFaultsScreen = document.getElementById('loconetFaultsScreen');
     const dashboardScreen = document.getElementById('dashboardScreen');
     const settingsScreen = document.getElementById('settingsScreen');
 
@@ -339,6 +361,7 @@ function handleAppBack() {
         (arrivalReportScreen && arrivalReportScreen.style.display !== 'none') ||
         (maintScreen && maintScreen.style.display !== 'none') ||
         (rmReportScreen && rmReportScreen.style.display !== 'none') ||
+        (loconetFaultsScreen && loconetFaultsScreen.style.display !== 'none') ||
         (dashboardScreen && dashboardScreen.style.display !== 'none') ||
         (settingsScreen && settingsScreen.style.display !== 'none')
     );
@@ -354,7 +377,7 @@ function handleAppBack() {
         const list = document.getElementById('rakeDashboardsList');
         if (list && list.style.display === 'flex') {
             toggleRakeDashboards();
-            try { history.pushState({ screen: 'menu_root' }, ''); } catch (e) {}
+            try { history.pushState({ screen: 'menu_root' }, ''); } catch (e) { }
             return true;
         }
         // Truly at root menu
@@ -389,6 +412,8 @@ function hideAllScreens() {
     if (maintScreen) maintScreen.style.display = 'none';
     const rmReportScreen = document.getElementById('railMadadReportScreen');
     if (rmReportScreen) rmReportScreen.style.display = 'none';
+    const loconetFaultsScreen = document.getElementById('loconetFaultsScreen');
+    if (loconetFaultsScreen) loconetFaultsScreen.style.display = 'none';
     const settingsScreen = document.getElementById('settingsScreen');
     if (settingsScreen) settingsScreen.style.display = 'none';
     const manualsScreen = document.getElementById('manualsScreen');
@@ -445,7 +470,7 @@ window.addEventListener('popstate', (e) => {
             showExitToast('Press back again to exit');
             try {
                 history.pushState({ screen: 'menu_root' }, '');
-            } catch (err) {}
+            } catch (err) { }
         }
     }
 });
@@ -3429,7 +3454,7 @@ let cachedMaintenanceCategories = (() => {
             const parsed = JSON.parse(stored);
             if (parsed && typeof parsed === 'object') return sanitizeMaintenanceCategories(parsed);
         }
-    } catch (e) {}
+    } catch (e) { }
     return JSON.parse(JSON.stringify(DEFAULT_MAINTENANCE_CATEGORIES));
 })();
 
@@ -3442,7 +3467,7 @@ async function fetchMaintenanceCategories() {
             cachedMaintenanceCategories = sanitizeMaintenanceCategories(result.categories);
             try {
                 localStorage.setItem('vb_maint_categories', JSON.stringify(cachedMaintenanceCategories));
-            } catch (e) {}
+            } catch (e) { }
             refreshAllMaintCategoryDropdowns();
         }
     } catch (err) {
@@ -3460,7 +3485,7 @@ let cachedRakeMakes = (() => {
             const parsed = JSON.parse(stored);
             if (parsed && typeof parsed === 'object') return parsed;
         }
-    } catch (e) {}
+    } catch (e) { }
     return {};
 })();
 
@@ -3473,7 +3498,7 @@ async function fetchRakeMakes(showToast = false) {
             cachedRakeMakes = result.makes;
             try {
                 localStorage.setItem('vb_rake_makes', JSON.stringify(cachedRakeMakes));
-            } catch (e) {}
+            } catch (e) { }
             if (showToast && window.Swal) {
                 Swal.fire({
                     icon: 'success',
@@ -3501,9 +3526,9 @@ function getRakeMake(rake, mainCat, subCat) {
     const cleanSub = String(subCat).trim();
     const cleanMain = String(mainCat || '').trim();
 
-    const rakeData = cachedRakeMakes[cleanRake] || 
-                     cachedRakeMakes[cleanRake.toUpperCase()] || 
-                     (Object.keys(cachedRakeMakes).find(k => k.toLowerCase() === cleanRake.toLowerCase()) ? cachedRakeMakes[Object.keys(cachedRakeMakes).find(k => k.toLowerCase() === cleanRake.toLowerCase())] : null) || {};
+    const rakeData = cachedRakeMakes[cleanRake] ||
+        cachedRakeMakes[cleanRake.toUpperCase()] ||
+        (Object.keys(cachedRakeMakes).find(k => k.toLowerCase() === cleanRake.toLowerCase()) ? cachedRakeMakes[Object.keys(cachedRakeMakes).find(k => k.toLowerCase() === cleanRake.toLowerCase())] : null) || {};
 
     // 1. Direct or case-insensitive match with mainCat
     if (cleanMain) {
@@ -4289,7 +4314,7 @@ function saveMaintRemarkModal() {
         if (!cachedRakeMakes[currentRake][mainCat]) cachedRakeMakes[currentRake][mainCat] = {};
         if (!cachedRakeMakes[currentRake][mainCat][subCat]) {
             cachedRakeMakes[currentRake][mainCat][subCat] = make;
-            try { localStorage.setItem('vb_rake_makes', JSON.stringify(cachedRakeMakes)); } catch (e) {}
+            try { localStorage.setItem('vb_rake_makes', JSON.stringify(cachedRakeMakes)); } catch (e) { }
         }
     }
 
@@ -4756,7 +4781,7 @@ function saveMaintPendingModal() {
         if (!cachedRakeMakes[currentRake][mainCat]) cachedRakeMakes[currentRake][mainCat] = {};
         if (!cachedRakeMakes[currentRake][mainCat][subCat]) {
             cachedRakeMakes[currentRake][mainCat][subCat] = pMake;
-            try { localStorage.setItem('vb_rake_makes', JSON.stringify(cachedRakeMakes)); } catch (e) {}
+            try { localStorage.setItem('vb_rake_makes', JSON.stringify(cachedRakeMakes)); } catch (e) { }
         }
     }
 
@@ -4975,7 +5000,7 @@ async function loadMaintenanceRemarks() {
             loadedMaintHadSheetRows = false;
             updateMaintCount();
             const pendingCount = filteredPending.length;
-            statusEl.textContent = pendingCount > 0 
+            statusEl.textContent = pendingCount > 0
                 ? `Found ${pendingCount} pending defect(s) from earlier dates for ${rake}. Click "+ Add New Defect" to add a new remark.`
                 : `No existing records for ${rake} on ${date}. Click "+ Add New Defect" to add a remark.`;
             statusEl.style.color = 'var(--text-muted)';
@@ -6353,8 +6378,8 @@ async function restoreRmPhotosFromLocalCache() {
     // Pass 2: Match remaining by CoachNo + SeatNo
     rmReportEditorCards.forEach((card) => {
         const hasPhotos = (card.passengerFeedbackPhotos && card.passengerFeedbackPhotos.length) ||
-                          (card.attentionPhotos && card.attentionPhotos.length) ||
-                          (card.supportingPhotos && card.supportingPhotos.length);
+            (card.attentionPhotos && card.attentionPhotos.length) ||
+            (card.supportingPhotos && card.supportingPhotos.length);
         if (!hasPhotos && card.CoachNo) {
             const matchIdx = record.cards.findIndex((c, i) => !usedCachedCardIndices.has(i) && c.coachNo && c.coachNo === card.CoachNo && (!c.seatNo || c.seatNo === card.SeatNo));
             if (matchIdx !== -1) {
@@ -6375,8 +6400,8 @@ async function restoreRmPhotosFromLocalCache() {
     // Pass 3: Match remaining cards by index
     rmReportEditorCards.forEach((card, cardIdx) => {
         const hasPhotos = (card.passengerFeedbackPhotos && card.passengerFeedbackPhotos.length) ||
-                          (card.attentionPhotos && card.attentionPhotos.length) ||
-                          (card.supportingPhotos && card.supportingPhotos.length);
+            (card.attentionPhotos && card.attentionPhotos.length) ||
+            (card.supportingPhotos && card.supportingPhotos.length);
         if (!hasPhotos) {
             const matchIdx = record.cards.findIndex((c, i) => !usedCachedCardIndices.has(i) && (c.index === cardIdx || i === cardIdx));
             if (matchIdx !== -1) {
@@ -6398,8 +6423,8 @@ async function restoreRmPhotosFromLocalCache() {
     record.cards.forEach((cachedCard, i) => {
         if (!usedCachedCardIndices.has(i)) {
             const cardTotalPhotos = (cachedCard.passengerFeedbackPhotos || []).length +
-                                    (cachedCard.attentionPhotos || []).length +
-                                    (cachedCard.supportingPhotos || []).length;
+                (cachedCard.attentionPhotos || []).length +
+                (cachedCard.supportingPhotos || []).length;
             if (cardTotalPhotos > 0 || cachedCard.complaintDescription || cachedCard.depotAttention) {
                 rmReportEditorCards.push({
                     CoachNo: cachedCard.coachNo || '',
@@ -6483,7 +6508,7 @@ async function getRmPhotoCacheStats() {
                             }
                             totalBytes += localStorage.getItem(k).length;
                         }
-                    } catch (e) {}
+                    } catch (e) { }
                 }
             }
         }
@@ -6586,9 +6611,9 @@ window.clearCurrentRmPhotoCache = clearCurrentRmPhotoCache;
 
 async function promptClearRmPhotoCache() {
     const stats = await getRmPhotoCacheStats();
-    const hasLivePhotos = (rmReportEditorCards || []).some(c => 
-        (c.passengerFeedbackPhotos && c.passengerFeedbackPhotos.length) || 
-        (c.attentionPhotos && c.attentionPhotos.length) || 
+    const hasLivePhotos = (rmReportEditorCards || []).some(c =>
+        (c.passengerFeedbackPhotos && c.passengerFeedbackPhotos.length) ||
+        (c.attentionPhotos && c.attentionPhotos.length) ||
         (c.supportingPhotos && c.supportingPhotos.length)
     );
 
@@ -7083,7 +7108,7 @@ async function generateRailMadadFeedbackPdf() {
                 1: { textColor: [15, 23, 42] }
             },
             body: rows,
-            didParseCell: function(data) {
+            didParseCell: function (data) {
                 // Highlight Depot Attention Remarks (index 6)
                 if (data.row.index === 6) {
                     if (data.column.index === 0) {
@@ -7906,7 +7931,7 @@ async function saveMakeListToSheet() {
         cachedRakeMakes[rake] = rakeMakesMap;
         try {
             localStorage.setItem('vb_rake_makes', JSON.stringify(cachedRakeMakes));
-        } catch (e) {}
+        } catch (e) { }
 
         const targetUrl = ARRIVAL_REPORT_WEB_APP_URL || OLD_WEB_APP_URL;
         const payload = {
@@ -8022,7 +8047,7 @@ async function saveCategoriesToSheet() {
                 cachedMaintenanceCategories = JSON.parse(JSON.stringify(finalCats));
                 try {
                     localStorage.setItem('vb_maint_categories', JSON.stringify(cachedMaintenanceCategories));
-                } catch (e) {}
+                } catch (e) { }
 
                 refreshAllMaintCategoryDropdowns();
                 settingsEditState.hasUnsavedChanges = false;
@@ -8435,7 +8460,7 @@ async function fetchAndRenderFolder(folderId) {
     if (cached) {
         try {
             renderFolderContents(JSON.parse(cached));
-        } catch (e) {}
+        } catch (e) { }
     } else {
         renderManualsLoading();
     }
@@ -8447,7 +8472,7 @@ async function fetchAndRenderFolder(folderId) {
             if (!cached) renderManualsError(data.message || 'Failed to load folder.');
             return;
         }
-        try { sessionStorage.setItem(cacheKey, JSON.stringify(data)); } catch (e) {}
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(data)); } catch (e) { }
         renderFolderContents(data);
     } catch (err) {
         if (!cached) renderManualsError('Network error: ' + err.message);
@@ -8636,7 +8661,7 @@ function getFileIcon(mimeType) {
 }
 
 function escapeHtml(str) {
-    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 // --- PDF / File Viewer (PDF.js with Text Finder + Drive Iframe Fallback) ---
@@ -8673,7 +8698,7 @@ function resetPdfViewerState() {
         pdfViewerState.observer = null;
     }
     if (pdfViewerState.pdfDoc) {
-        try { pdfViewerState.pdfDoc.destroy(); } catch (e) {}
+        try { pdfViewerState.pdfDoc.destroy(); } catch (e) { }
         pdfViewerState.pdfDoc = null;
     }
     pdfViewerState.fileId = null;
@@ -8807,7 +8832,7 @@ async function openPdfViewer(fileId, title, mimeType) {
 
         const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
         if (myToken !== pdfViewerState.loadToken) {
-            try { pdf.destroy(); } catch (e) {}
+            try { pdf.destroy(); } catch (e) { }
             return;
         }
 
@@ -9953,7 +9978,7 @@ function generateMaintenanceRemarksPdf() {
             5: { cellWidth: 36 },
             6: { cellWidth: 20, halign: 'center' }
         },
-        didParseCell: function(data) {
+        didParseCell: function (data) {
             if (data.section === 'body' && data.column.index === 4) {
                 const txt = String(data.cell.raw || '');
                 if (txt === 'Pending') {
@@ -9999,7 +10024,7 @@ function generateMaintenanceRemarksPdf() {
             5: { cellWidth: 18, halign: 'center' },
             6: { cellWidth: 38 }
         },
-        didParseCell: function(data) {
+        didParseCell: function (data) {
             if (data.section === 'body' && data.column.index === 5) {
                 const txt = String(data.cell.raw || '');
                 if (txt === 'Pending') {
@@ -10484,7 +10509,7 @@ async function openGeneratedPdfPreview(fileName, pdfBlob) {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             await page.render({ canvasContext: ctx, viewport }).promise;
         }
-        try { pdf.destroy(); } catch (e) {}
+        try { pdf.destroy(); } catch (e) { }
     } catch (err) {
         pagesContainer.innerHTML = `
             <div class="manuals-empty">
@@ -10560,3 +10585,567 @@ function closeGeneratedPdfPreview() {
     triggerAppBack();
 }
 window.closeGeneratedPdfPreview = closeGeneratedPdfPreview;
+
+// ============================================================================
+// LOCONET CENTRAL SERVER FAULT DATA VIEWER & API CLIENT
+// ============================================================================
+let lnState = {
+    meta: null,
+    allSummary: [],
+    allRows: [],
+    filteredSummary: [],
+    filteredRows: [],
+    viewMode: 'summary',
+    currentPage: 1,
+    pageSize: 20
+};
+
+function openLocoNetFaults() {
+    pushNavState({ screen: 'loconetFaults' });
+    hideAllScreens();
+    document.body.classList.add('arrival-report-active');
+
+    const screen = document.getElementById('loconetFaultsScreen');
+    if (screen) screen.style.display = 'flex';
+
+    updateFaultWebAppConfigUI();
+
+    if (lnDatePicker && typeof lnDatePicker.setDate === 'function' && !document.getElementById('lnDateInput')?.value) {
+        lnDatePicker.setDate(new Date(), false);
+    }
+    window.scrollTo(0, 0);
+}
+window.openLocoNetFaults = openLocoNetFaults;
+
+function getFaultWebAppUrl() {
+    if (FAULT_WEB_APP_URL && FAULT_WEB_APP_URL.trim()) return FAULT_WEB_APP_URL.trim();
+    try {
+        return (localStorage.getItem('vb_fault_webapp_url') || '').trim();
+    } catch (e) {
+        return '';
+    }
+}
+
+function updateFaultWebAppConfigUI() {
+    const inp = document.getElementById('lnWebAppUrlInput');
+    const badge = document.getElementById('lnUrlSavedBadge');
+    const box = document.getElementById('lnWebAppConfigBox');
+    const saved = getFaultWebAppUrl();
+    if (inp && saved && !inp.value) inp.value = saved;
+    if (badge) {
+        badge.textContent = saved ? '✓ Connected to VB fault code' : 'Paste deployed FAULT_appscript URL';
+        badge.style.color = saved ? '#10b981' : 'var(--text-muted)';
+    }
+    // Keep config box collapsible if hardcoded in code, visible when setting up
+    if (box && FAULT_WEB_APP_URL && FAULT_WEB_APP_URL.trim()) {
+        box.style.display = 'none';
+    }
+}
+
+function saveFaultWebAppUrl() {
+    const inp = document.getElementById('lnWebAppUrlInput');
+    const val = inp ? inp.value.trim() : '';
+    if (!val || !val.startsWith('https://script.google.com/')) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Invalid URL',
+            text: 'Please paste the deployed Web App URL from FAULT_appscript (starts with https://script.google.com/...).',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
+        });
+        return;
+    }
+    try {
+        localStorage.setItem('vb_fault_webapp_url', val);
+    } catch (e) { }
+    updateFaultWebAppConfigUI();
+    Swal.fire({
+        icon: 'success',
+        title: 'Fault API URL Saved',
+        text: 'Ready to load fault data from VB fault code sheet.',
+        background: 'var(--surface)',
+        color: 'var(--text-main)',
+        confirmButtonColor: '#10b981'
+    });
+}
+window.saveFaultWebAppUrl = saveFaultWebAppUrl;
+
+function handleLnLocoChange() {
+    const sel = document.getElementById('lnLocoSelect');
+    const otherGroup = document.getElementById('lnOtherLocoGroup');
+    if (sel && otherGroup) {
+        otherGroup.style.display = (sel.value === 'Other') ? 'block' : 'none';
+    }
+}
+window.handleLnLocoChange = handleLnLocoChange;
+
+function getLnSelectedLoco() {
+    const sel = document.getElementById('lnLocoSelect');
+    if (sel && sel.value === 'Other') {
+        const inp = document.getElementById('lnOtherLocoInput');
+        return inp ? inp.value.trim() : '';
+    }
+    return sel ? sel.value.trim() : '235291';
+}
+
+function buildFaultSheetApiUrl(action = 'get_faults', mode = 'compact', syncIfMissing = false) {
+    const targetUrl = getFaultWebAppUrl();
+    const loco = getLnSelectedLoco() || '235291';
+    const dateVal = document.getElementById('lnDateInput')?.value.trim() || '';
+    return `${targetUrl}?action=${encodeURIComponent(action)}&password=${encodeURIComponent(currentPassword || '')}&loco=${encodeURIComponent(loco)}&date=${encodeURIComponent(dateVal)}&mode=${encodeURIComponent(mode)}&syncIfMissing=${syncIfMissing ? 'true' : 'false'}`;
+}
+
+async function loadLocoNetFaults(forceSyncFromLocoNet = false) {
+    if (!currentPassword) {
+        handleSessionExpired();
+        return;
+    }
+
+    const faultUrl = getFaultWebAppUrl();
+    if (!faultUrl) {
+        Swal.fire({
+            icon: 'info',
+            title: 'Connect "VB fault code" Sheet First',
+            text: 'Paste the deployed FAULT_appscript Web App URL in the box above and click "Save URL".',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
+        });
+        document.getElementById('lnWebAppUrlInput')?.focus();
+        return;
+    }
+
+    const loco = getLnSelectedLoco();
+    const dateVal = document.getElementById('lnDateInput')?.value.trim() || '';
+    const statusEl = document.getElementById('lnLoadStatus');
+    const loadBtn = document.getElementById('lnLoadBtn');
+    const syncBtn = document.getElementById('lnSyncNowBtn');
+    const activeBtn = forceSyncFromLocoNet ? syncBtn : loadBtn;
+    const btnText = activeBtn?.querySelector('span');
+    const spinner = activeBtn?.querySelector('.spinner');
+
+    if (!loco || !dateVal) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Incomplete Selection',
+            text: 'Please select Loco Number and Fault Date.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
+        });
+        return;
+    }
+
+    if (loadBtn) loadBtn.disabled = true;
+    if (syncBtn) syncBtn.disabled = true;
+    if (btnText) btnText.textContent = forceSyncFromLocoNet ? 'Syncing LocoNet -> Sheet...' : 'Loading from Google Sheet...';
+    if (spinner) spinner.classList.remove('hidden');
+    if (statusEl) {
+        statusEl.textContent = forceSyncFromLocoNet
+            ? `Downloading ${loco} faults for ${dateVal} from loconet.in and saving to sheet ${loco}_${dateVal}...`
+            : `Reading sheet "${loco}_${dateVal}" from VB fault code...`;
+        statusEl.style.color = '#38bdf8';
+    }
+
+    try {
+        const action = forceSyncFromLocoNet ? 'sync_loconet_faults' : 'get_faults';
+        const url = buildFaultSheetApiUrl(action, 'summary', false);
+        const res = await fetch(url);
+        const result = await res.json();
+
+        if (result.status === 'unauthorized') {
+            handleSessionExpired();
+            return;
+        }
+
+        if (result.status === 'not_found') {
+            if (statusEl) {
+                statusEl.textContent = `Sheet "${result.sheetName}" does not exist yet in VB fault code.`;
+                statusEl.style.color = '#fbbf24';
+            }
+            const choice = await Swal.fire({
+                icon: 'question',
+                title: `Sheet "${escapeHtml(result.sheetName)}" Not Found`,
+                text: `The scheduled trigger hasn't saved faults for ${loco} on ${dateVal} yet. Download from loconet.in and create sheet "${result.sheetName}" now?`,
+                showCancelButton: true,
+                confirmButtonText: '🔄 Sync from LocoNet Now',
+                cancelButtonText: 'Cancel',
+                confirmButtonColor: '#e11d48',
+                background: 'var(--surface)',
+                color: 'var(--text-main)'
+            });
+            if (choice.isConfirmed) {
+                setTimeout(() => loadLocoNetFaults(true), 50);
+            }
+            return;
+        }
+
+        if (result.status !== 'success') {
+            throw new Error(result.message || 'Failed to load fault data');
+        }
+
+        lnState.meta = result.meta || {};
+        lnState.allSummary = Array.isArray(result.summary) ? result.summary : [];
+        lnState.allRows = Array.isArray(result.rows) ? result.rows : [];
+        lnState.rawPageCache = {};
+        lnState.rawPagination = null;
+        lnState.currentPage = 1;
+        lnState.viewMode = 'summary';
+
+        const tabSum = document.getElementById('lnTabSummary');
+        const tabRaw = document.getElementById('lnTabRaw');
+        const sumList = document.getElementById('lnSummaryList');
+        const rawWrap = document.getElementById('lnRawWrapper');
+        if (tabSum) tabSum.className = 'btn btn-primary';
+        if (tabRaw) tabRaw.className = 'btn btn-secondary';
+        if (sumList) sumList.style.display = 'flex';
+        if (rawWrap) rawWrap.style.display = 'none';
+
+        populateLocoNetFilterDropdowns();
+        applyLocoNetFilters();
+
+        const wrapper = document.getElementById('lnResultsWrapper');
+        if (wrapper) wrapper.style.display = 'block';
+
+        const total = lnState.meta.totalRawFaults || lnState.allRows.length || 0;
+        const uniq = lnState.meta.uniqueFaults || lnState.allSummary.length || 0;
+        const secs = lnState.meta.elapsedMs ? (lnState.meta.elapsedMs / 1000).toFixed(1) + 's' : '';
+        const sheetName = result.sheetName || `${loco}_${dateVal}`;
+        if (statusEl) {
+            statusEl.textContent = total > 0
+                ? `✓ Loaded ${total.toLocaleString()} faults (${uniq} unique groups) from sheet "${sheetName}"${secs ? ' in ' + secs : ''}.`
+                : `Sheet "${sheetName}" loaded — 0 faults recorded for ${dateVal}.`;
+            statusEl.style.color = total > 0 ? '#10b981' : 'var(--text-muted)';
+        }
+    } catch (err) {
+        if (statusEl) {
+            statusEl.textContent = 'Error: ' + (err.message || 'Network error');
+            statusEl.style.color = '#f87171';
+        }
+        Swal.fire({
+            icon: 'error',
+            title: 'Load Failed',
+            text: err.message || 'Could not read fault data from VB fault code sheet.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: '#ef4444'
+        });
+    } finally {
+        if (loadBtn) {
+            loadBtn.disabled = false;
+            const sp = loadBtn.querySelector('span');
+            if (sp) sp.textContent = '🔍 Load Faults from Google Sheet';
+            const sn = loadBtn.querySelector('.spinner');
+            if (sn) sn.classList.add('hidden');
+        }
+        if (syncBtn) {
+            syncBtn.disabled = false;
+            const sp = syncBtn.querySelector('span');
+            if (sp) sp.textContent = '🔄 Sync from LocoNet';
+            const sn = syncBtn.querySelector('.spinner');
+            if (sn) sn.classList.add('hidden');
+        }
+    }
+}
+window.loadLocoNetFaults = loadLocoNetFaults;
+
+function syncLocoNetFaultsNow() {
+    return loadLocoNetFaults(true);
+}
+window.syncLocoNetFaultsNow = syncLocoNetFaultsNow;
+
+function populateLocoNetFilterDropdowns() {
+    const coachSel = document.getElementById('lnCoachFilter');
+    const modSel = document.getElementById('lnModuleFilter');
+    const rawCoaches = (lnState.meta && Array.isArray(lnState.meta.coaches)) ? lnState.meta.coaches : [];
+    const coaches = rawCoaches.map(c => String(c || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim()).filter(Boolean);
+    const mods = (lnState.meta && Array.isArray(lnState.meta.modules)) ? lnState.meta.modules : [];
+
+    if (coachSel) {
+        let html = '<option value="ALL">All Coaches (' + coaches.length + ')</option>';
+        coaches.forEach(c => { html += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`; });
+        coachSel.innerHTML = html;
+    }
+    if (modSel) {
+        let html = '<option value="ALL">All Modules (' + mods.length + ')</option>';
+        mods.forEach(m => { html += `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`; });
+        modSel.innerHTML = html;
+    }
+}
+
+function applyLocoNetFilters() {
+    const coachFilter = document.getElementById('lnCoachFilter')?.value || 'ALL';
+    const modFilter = document.getElementById('lnModuleFilter')?.value || 'ALL';
+
+    lnState.filteredRows = lnState.allRows.filter(f => {
+        const mod = f[5], coach = f[6];
+        if (coachFilter !== 'ALL' && coach !== coachFilter) return false;
+        if (modFilter !== 'ALL' && mod !== modFilter) return false;
+        return true;
+    });
+
+    lnState.filteredSummary = lnState.allSummary.filter(s => {
+        if (coachFilter !== 'ALL' && s.coachNo !== coachFilter) return false;
+        if (modFilter !== 'ALL' && s.moduleName !== modFilter) return false;
+        return true;
+    });
+
+    lnState.currentPage = 1;
+    renderLocoNetMetaAndStats();
+    renderLocoNetActiveView();
+}
+window.applyLocoNetFilters = applyLocoNetFilters;
+
+function renderLocoNetMetaAndStats() {
+    const metaEl = document.getElementById('lnMetaBanner');
+    const statsEl = document.getElementById('lnStatsBar');
+    const modGridEl = document.getElementById('lnModuleSummaryGrid');
+    const clearModBtn = document.getElementById('lnClearModuleBtn');
+    const m = lnState.meta || {};
+    if (metaEl) {
+        metaEl.innerHTML = `
+            <strong>Loco:</strong> ${escapeHtml(m.locoNo || '-')} &nbsp;|&nbsp;
+            <strong>Zone/Shed:</strong> ${escapeHtml(m.zone || '-')} / ${escapeHtml(m.shed || '-')} &nbsp;|&nbsp;
+            <strong>Type:</strong> ${escapeHtml(m.locoType || '-')} &nbsp;|&nbsp;
+            <strong>Window:</strong> ${escapeHtml(m.fromDate || '')} → ${escapeHtml(m.toDate || '')}
+        `;
+    }
+    const filteredTotalCount = lnState.filteredSummary.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+    if (statsEl) {
+        const makeCard = (label, val, color) => `
+            <div style="padding:0.55rem; border-radius:0.5rem; background:rgba(15,23,42,0.6); border:1px solid ${color}; text-align:center;">
+                <div style="font-size:0.72rem; color:var(--text-muted);">${label}</div>
+                <div style="font-size:1.05rem; font-weight:700; color:${color};">${val}</div>
+            </div>
+        `;
+        statsEl.innerHTML =
+            makeCard('Filtered / Total', `${filteredTotalCount.toLocaleString()} / ${(m.totalRawFaults || 0).toLocaleString()}`, '#38bdf8') +
+            makeCard('Unique Groups', lnState.filteredSummary.length, '#a78bfa');
+    }
+
+    const coachFilter = document.getElementById('lnCoachFilter')?.value || 'ALL';
+    const modFilter = document.getElementById('lnModuleFilter')?.value || 'ALL';
+
+    if (clearModBtn) {
+        clearModBtn.style.display = (modFilter !== 'ALL') ? 'inline-block' : 'none';
+    }
+
+    if (modGridEl) {
+        const modStats = {};
+        lnState.allSummary.forEach(s => {
+            if (coachFilter !== 'ALL' && s.coachNo !== coachFilter) return;
+            const modName = String(s.moduleName || 'Unknown').trim() || 'Unknown';
+            if (!modStats[modName]) modStats[modName] = { count: 0, groups: 0 };
+            modStats[modName].count += (Number(s.count) || 0);
+            modStats[modName].groups += 1;
+        });
+
+        const sortedMods = Object.keys(modStats).sort((a, b) => {
+            if (modStats[b].count !== modStats[a].count) return modStats[b].count - modStats[a].count;
+            return a.localeCompare(b);
+        });
+
+        if (sortedMods.length === 0) {
+            modGridEl.innerHTML = '<div style="grid-column:1/-1; font-size:0.8rem; color:var(--text-muted); text-align:center; padding:0.4rem;">No modules with faults for current filter.</div>';
+        } else {
+            modGridEl.innerHTML = sortedMods.map(modName => {
+                const st = modStats[modName];
+                const isActive = (modFilter === modName);
+                return `
+                    <button type="button" class="ln-module-btn${isActive ? ' active' : ''}" data-module="${escapeHtml(modName)}" onclick="selectLnModuleFilter(this.getAttribute('data-module'))">
+                        <span class="ln-module-name">${escapeHtml(modName)}</span>
+                        <span class="ln-module-count">${st.count.toLocaleString()}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+    }
+}
+
+function selectLnModuleFilter(moduleName) {
+    const modSel = document.getElementById('lnModuleFilter');
+    if (!modSel) return;
+    const target = moduleName || 'ALL';
+    modSel.value = target;
+    applyLocoNetFilters();
+    if (target !== 'ALL') {
+        const listTarget = lnState.viewMode === 'raw'
+            ? document.getElementById('lnRawWrapper')
+            : document.getElementById('lnSummaryList');
+        listTarget?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+window.selectLnModuleFilter = selectLnModuleFilter;
+
+function switchLocoNetView(mode) {
+    lnState.viewMode = (mode === 'raw') ? 'raw' : 'summary';
+    const tabSum = document.getElementById('lnTabSummary');
+    const tabRaw = document.getElementById('lnTabRaw');
+    const sumList = document.getElementById('lnSummaryList');
+    const rawWrap = document.getElementById('lnRawWrapper');
+
+    if (tabSum) tabSum.className = lnState.viewMode === 'summary' ? 'btn btn-primary' : 'btn btn-secondary';
+    if (tabRaw) tabRaw.className = lnState.viewMode === 'raw' ? 'btn btn-primary' : 'btn btn-secondary';
+    if (sumList) sumList.style.display = lnState.viewMode === 'summary' ? 'flex' : 'none';
+    if (rawWrap) rawWrap.style.display = lnState.viewMode === 'raw' ? 'block' : 'none';
+    renderLocoNetActiveView();
+}
+window.switchLocoNetView = switchLocoNetView;
+
+function renderLocoNetActiveView() {
+    if (lnState.viewMode === 'raw') renderLocoNetRawPage();
+    else renderLocoNetSummaryList();
+}
+
+function getLnCatColors(cat) {
+    if (cat === 'A') return 'background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45);';
+    if (cat === 'B') return 'background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45);';
+    if (cat === 'C') return 'background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.45);';
+    return 'background: rgba(56,189,248,0.2); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.45);';
+}
+
+function renderLocoNetSummaryList() {
+    const container = document.getElementById('lnSummaryList');
+    if (!container) return;
+    if (lnState.filteredSummary.length === 0) {
+        container.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text-muted);">No matching faults found.</div>';
+        return;
+    }
+    const modFilter = document.getElementById('lnModuleFilter')?.value || 'ALL';
+    const items = (modFilter !== 'ALL') ? lnState.filteredSummary : lnState.filteredSummary.slice(0, 300);
+    container.innerHTML = items.map((s, idx) => `
+        <div class="defect-list-item" style="border-left: 3px solid ${s.category === 'A' ? '#ef4444' : s.category === 'B' ? '#f59e0b' : '#38bdf8'};">
+            <div class="defect-item-main" style="cursor:default;">
+                <div class="defect-item-badges">
+                    <span class="defect-badge-index">#${idx + 1}</span>
+                    <span class="defect-badge-coach">${escapeHtml(s.coachNo)}${s.coachType ? ' (' + escapeHtml(s.coachType) + ')' : ''}</span>
+                    <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;${getLnCatColors(s.category)}">Cat ${escapeHtml(s.category || '-')}</span>
+                    <span class="defect-badge-cat">${escapeHtml(s.moduleName || '-')} | ${escapeHtml(s.basicUnit || '-')}</span>
+                    <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;background:rgba(168,85,247,0.2);color:#d8b4fe;border:1px solid rgba(168,85,247,0.4);">${s.count}x</span>
+                </div>
+                <div style="font-weight:600;color:#f8fafc;margin:0.35rem 0 0.2rem;font-size:0.9rem;">
+                    [${escapeHtml(s.faultCode)}] ${escapeHtml(s.faultDescription)}
+                </div>
+                <div style="font-size:0.78rem;color:var(--text-muted);">
+                    First: ${escapeHtml(s.firstTime)} &nbsp;|&nbsp; Last: ${escapeHtml(s.lastTime)}
+                    ${s.locations && s.locations.length ? `<br>Locations: ${escapeHtml(s.locations.join(', '))}` : ''}
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function getLnFilterQuerySuffix() {
+    const coachFilter = document.getElementById('lnCoachFilter')?.value || 'ALL';
+    const modFilter = document.getElementById('lnModuleFilter')?.value || 'ALL';
+    return `&coach=${encodeURIComponent(coachFilter)}&module=${encodeURIComponent(modFilter)}`;
+}
+
+async function fetchLocoNetRawPage(pageNum) {
+    const container = document.getElementById('lnRawList');
+    const infoTop = document.getElementById('lnPageInfoText');
+    const infoBot = document.getElementById('lnPageInfoBottom');
+    if (!container) return;
+
+    const filterSuffix = getLnFilterQuerySuffix();
+    const cacheKey = `${pageNum}_${lnState.pageSize}_${filterSuffix}`;
+    if (lnState.rawPageCache && lnState.rawPageCache[cacheKey]) {
+        const cached = lnState.rawPageCache[cacheKey];
+        lnState.rawPagination = cached.pagination;
+        renderLocoNetRawEntries(cached.faults, cached.pagination);
+        return;
+    }
+
+    container.innerHTML = '<div style="padding:1.5rem;text-align:center;color:#38bdf8;">Loading page ' + pageNum + ' from Google Sheet...</div>';
+    if (infoTop) infoTop.textContent = 'Loading...';
+
+    try {
+        const url = buildFaultSheetApiUrl('get_faults', 'page', false) + `&page=${pageNum}&pageSize=${lnState.pageSize}` + filterSuffix;
+        const res = await fetch(url);
+        const result = await res.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Failed to load page');
+
+        const pag = result.pagination || { page: pageNum, pageSize: lnState.pageSize, totalPages: 1, totalRecords: 0 };
+        const faults = Array.isArray(result.faults) ? result.faults : [];
+        if (!lnState.rawPageCache) lnState.rawPageCache = {};
+        lnState.rawPageCache[cacheKey] = { pagination: pag, faults };
+        lnState.rawPagination = pag;
+        lnState.currentPage = pag.page;
+        renderLocoNetRawEntries(faults, pag);
+    } catch (err) {
+        container.innerHTML = `<div style="padding:1.5rem;text-align:center;color:#f87171;">Error loading page: ${escapeHtml(err.message || 'Network error')}</div>`;
+    }
+}
+
+function renderLocoNetRawEntries(faults, pag) {
+    const container = document.getElementById('lnRawList');
+    const infoTop = document.getElementById('lnPageInfoText');
+    const infoBot = document.getElementById('lnPageInfoBottom');
+    if (!container) return;
+
+    const curPage = pag ? pag.page : lnState.currentPage;
+    const totalPages = pag ? pag.totalPages : 1;
+    const total = pag ? pag.totalRecords : faults.length;
+    const pageSize = pag ? pag.pageSize : lnState.pageSize;
+    const startIdx = (curPage - 1) * pageSize;
+
+    const pageStr = `Page ${curPage} of ${totalPages} (${total.toLocaleString()} rows)`;
+    if (infoTop) infoTop.textContent = pageStr;
+    if (infoBot) infoBot.textContent = `Page ${curPage} / ${totalPages}`;
+
+    if (!faults || faults.length === 0) {
+        container.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text-muted);">No matching fault entries found.</div>';
+        return;
+    }
+
+    container.innerHTML = faults.map((f, i) => `
+        <div class="defect-list-item">
+            <div class="defect-item-main" style="cursor:default;">
+                <div class="defect-item-badges">
+                    <span class="defect-badge-index">#${startIdx + i + 1}</span>
+                    <span class="defect-badge-coach">${escapeHtml(String(f.coachNo || '').replace(/_x0000_/g, '').trim())} (${escapeHtml(f.coachType || '')})</span>
+                    <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;${getLnCatColors(f.category)}">Cat ${escapeHtml(f.category)}</span>
+                    <span class="defect-badge-cat">${escapeHtml(f.moduleName)} | ${escapeHtml(f.basicUnit)}</span>
+                </div>
+                <div style="font-weight:600;color:#f8fafc;margin:0.3rem 0 0.15rem;font-size:0.88rem;">
+                    [${escapeHtml(f.faultCode)}] ${escapeHtml(f.faultDescription)}
+                </div>
+                <div style="font-size:0.78rem;color:var(--text-muted);">
+                    🕒 ${escapeHtml(f.timestamp)} &nbsp;|&nbsp; 📍 ${escapeHtml(f.location || '-')}
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function renderLocoNetRawPage() {
+    fetchLocoNetRawPage(lnState.currentPage);
+}
+
+function locoNetNextPage() {
+    const totalPages = lnState.rawPagination ? lnState.rawPagination.totalPages : 1;
+    if (lnState.currentPage < totalPages) {
+        lnState.currentPage++;
+        fetchLocoNetRawPage(lnState.currentPage);
+        document.getElementById('lnRawWrapper')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+window.locoNetNextPage = locoNetNextPage;
+
+function locoNetPrevPage() {
+    if (lnState.currentPage > 1) {
+        lnState.currentPage--;
+        fetchLocoNetRawPage(lnState.currentPage);
+        document.getElementById('lnRawWrapper')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+window.locoNetPrevPage = locoNetPrevPage;
+
+function changeLocoNetPageSize() {
+    const sel = document.getElementById('lnPageSizeSelect');
+    lnState.pageSize = parseInt(sel?.value || '20', 10) || 20;
+    lnState.currentPage = 1;
+    fetchLocoNetRawPage(1);
+}
+window.changeLocoNetPageSize = changeLocoNetPageSize;

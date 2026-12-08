@@ -3113,3 +3113,82 @@ select.rm-edit-input option {
     border: 1px solid rgba(167, 139, 250, 0.35);
     margin-left: 0.4rem;
 }
+
+/* LocoNet Module-wise Fault Summary */
+.ln-module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.5rem;
+}
+
+button.ln-module-btn {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.55rem;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    color: #f8fafc;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s ease;
+}
+
+button.ln-module-btn:hover:not(:disabled) {
+    background: rgba(30, 41, 59, 0.95);
+    border-color: #38bdf8;
+    transform: translateY(-1px);
+}
+
+button.ln-module-btn.active {
+    background: rgba(56, 189, 248, 0.2);
+    border: 1.5px solid #38bdf8;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
+}
+
+.ln-module-name {
+    color: #f1f5f9;
+    font-weight: 700;
+    font-size: 0.82rem;
+    line-height: 1.25;
+    word-break: break-word;
+}
+
+button.ln-module-btn.active .ln-module-name {
+    color: #38bdf8;
+}
+
+.ln-module-count {
+    flex-shrink: 0;
+    padding: 0.16rem 0.5rem;
+    border-radius: 9999px;
+    background: rgba(251, 191, 36, 0.15);
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    color: #fcd34d;
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+button.ln-clear-module-btn {
+    width: auto;
+    flex-shrink: 0;
+    padding: 0.22rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 0.4rem;
+    background: rgba(56, 189, 248, 0.16);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+button.ln-clear-module-btn:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.28);
+    transform: none;
+}
