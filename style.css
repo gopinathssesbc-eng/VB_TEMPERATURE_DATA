@@ -3192,3 +3192,30 @@ button.ln-clear-module-btn:hover:not(:disabled) {
     background: rgba(56, 189, 248, 0.28);
     transform: none;
 }
+
+#lnSummaryList .defect-list-item {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+}
+
+#lnSummaryList .defect-item-main {
+    width: 100% !important;
+}
+
+button.ln-search-clear-btn {
+    width: auto;
+    flex-shrink: 0;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border-radius: 0.45rem;
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+button.ln-search-clear-btn:hover:not(:disabled) {
+    background: rgba(148, 163, 184, 0.28);
+    transform: none;
+}

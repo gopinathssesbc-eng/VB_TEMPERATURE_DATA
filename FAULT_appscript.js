@@ -22,7 +22,8 @@ const FAULT_CONFIG = {
   LOCONET_USERNAME: "train18_erms",
   LOCONET_PASSWORD: "emupropulsion",
   DEFAULT_ZONE: "ER",
-  BATCH_WRITE_SIZE: 5000
+  BATCH_WRITE_SIZE: 5000,
+  RETENTION_DAYS: 15
 };
 
 function getFaultSpreadsheet() {
@@ -43,19 +44,29 @@ function onOpen() {
       .addItem("Sync Yesterday's Faults Now", "syncYesterdayFaultsManual")
       .addItem("Sync Custom Loco & Date...", "syncCustomDatePrompt")
       .addSeparator()
+      .addItem("Clean Fault Sheets Older Than 15 Days", "cleanupOldFaultSheetsManual")
+      .addSeparator()
       .addItem("Install Auto Daily & 2-Hourly Triggers", "setupLocoNetTriggersMenu")
       .addItem("Remove All Auto Triggers", "removeLocoNetTriggersMenu")
       .addToUi();
-  } catch (e) {}
+  } catch (e) { }
 }
 
 /**
  * Run this ONCE from Apps Script Editor to create internal time-driven triggers:
- * 1) Daily at ~1:00 AM IST: downloads complete previous day (00:00:00 to 23:59:59)
- * 2) Every 2 hours: keeps today's <loco>_<dd-MM-yyyy> sheet up-to-date
+ * 1) Daily at ~12:00 AM (Midnight) IST: deletes fault sheets older than 15 days
+ * 2) Daily at ~1:00 AM IST: downloads complete previous day (00:00:00 to 23:59:59)
+ * 3) Every 2 hours: keeps today's <loco>_<dd-MM-yyyy> sheet up-to-date
  */
 function setupLocoNetTriggers() {
   removeLocoNetTriggers(true);
+
+  ScriptApp.newTrigger("triggerCleanupOldFaultSheets")
+    .timeBased()
+    .atHour(0)
+    .everyDays(1)
+    .inTimezone("Asia/Kolkata")
+    .create();
 
   ScriptApp.newTrigger("triggerSyncYesterdayFaults")
     .timeBased()
@@ -71,20 +82,21 @@ function setupLocoNetTriggers() {
 
   try {
     getFaultSpreadsheet().toast(
-      "Auto Triggers installed: Daily (~1 AM) + Every 2 hours.",
+      "Auto Triggers installed: Midnight cleanup (>15d) + Daily (~1 AM) + Every 2 hours.",
       "⚡ LocoNet Fault Sync",
       8
     );
-  } catch (e) {}
-  Logger.log("LocoNet Fault auto-triggers installed successfully (Daily ~1 AM IST + Every 2 hours).");
+  } catch (e) { }
+  Logger.log("LocoNet Fault auto-triggers installed successfully (Midnight IST cleanup + Daily ~1 AM IST + Every 2 hours).");
 }
 
 function setupLocoNetTriggersMenu() {
   setupLocoNetTriggers();
   SpreadsheetApp.getUi().alert(
     "Auto Triggers Installed!\n\n" +
-    "1. Daily at ~1:00 AM IST: Downloads complete previous day's faults.\n" +
-    "2. Every 2 hours: Keeps today's fault sheet updated.\n\n" +
+    "1. Daily at ~12:00 AM (Midnight) IST: Auto-deletes fault sheets older than " + FAULT_CONFIG.RETENTION_DAYS + " days.\n" +
+    "2. Daily at ~1:00 AM IST: Downloads complete previous day's faults.\n" +
+    "3. Every 2 hours: Keeps today's fault sheet updated.\n\n" +
     "Target sheet naming format: <LocoNo>_<DD-MM-YYYY> (e.g. 235291_08-12-2026)"
   );
 }
@@ -94,7 +106,7 @@ function removeLocoNetTriggers() {
   let removed = 0;
   triggers.forEach(t => {
     const fn = t.getHandlerFunction();
-    if (fn === "triggerSyncYesterdayFaults" || fn === "triggerSyncTodayFaults") {
+    if (fn === "triggerSyncYesterdayFaults" || fn === "triggerSyncTodayFaults" || fn === "triggerCleanupOldFaultSheets") {
       ScriptApp.deleteTrigger(t);
       removed++;
     }
@@ -106,6 +118,14 @@ function removeLocoNetTriggers() {
 function removeLocoNetTriggersMenu() {
   const removed = removeLocoNetTriggers();
   SpreadsheetApp.getUi().alert("Removed " + removed + " LocoNet sync trigger(s).");
+}
+
+function triggerCleanupOldFaultSheets() {
+  try {
+    cleanupOldFaultSheets(FAULT_CONFIG.RETENTION_DAYS);
+  } catch (e) {
+    Logger.log("Error during midnight old sheet cleanup: " + e);
+  }
 }
 
 function triggerSyncTodayFaults() {
@@ -173,6 +193,76 @@ function syncCustomDatePrompt() {
     "\nTotal Faults: " + res.totalFaults +
     "\nUnique Fault Groups: " + res.uniqueFaults
   );
+}
+
+/**
+ * Deletes fault data tabs named "<loco>_<DD-MM-YYYY>" whose date is strictly
+ * older than `retentionDays` (default 15 days in IST) and removes their rows from "Sync Log".
+ * Reserved tabs ("pass", "Config", "Sync Log", "Sheet1") are never touched.
+ */
+function cleanupOldFaultSheets(retentionDays) {
+  const days = Math.max(1, Number(retentionDays || FAULT_CONFIG.RETENTION_DAYS || 15));
+  const ss = getFaultSpreadsheet();
+  const sheets = ss.getSheets();
+  if (sheets.length <= 1) return { deletedSheets: [], count: 0 };
+
+  const todayParts = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd-MM-yyyy").split("-");
+  const todayUtc = Date.UTC(parseInt(todayParts[2], 10), parseInt(todayParts[1], 10) - 1, parseInt(todayParts[0], 10));
+  const msPerDay = 24 * 60 * 60 * 1000;
+  const reserved = { pass: true, config: true, "sync log": true, sheet1: true };
+
+  const deletedNames = [];
+  let remainingCount = sheets.length;
+
+  for (let i = 0; i < sheets.length; i++) {
+    if (remainingCount <= 1) break;
+    const sh = sheets[i];
+    const name = sh.getName().trim();
+    if (reserved[name.toLowerCase()]) continue;
+
+    const m = name.match(/^[a-z0-9_-]+_(\d{2})-(\d{2})-(\d{4})$/i);
+    if (!m) continue;
+
+    const dd = parseInt(m[1], 10);
+    const mm = parseInt(m[2], 10);
+    const yyyy = parseInt(m[3], 10);
+    const sheetUtc = Date.UTC(yyyy, mm - 1, dd);
+    if (isNaN(sheetUtc)) continue;
+
+    const ageDays = Math.floor((todayUtc - sheetUtc) / msPerDay);
+    if (ageDays > days) {
+      ss.deleteSheet(sh);
+      deletedNames.push(name);
+      remainingCount--;
+    }
+  }
+
+  // Clean matching entries from "Sync Log"
+  if (deletedNames.length > 0) {
+    const deletedSet = {};
+    deletedNames.forEach(n => { deletedSet[n.toLowerCase()] = true; });
+    const logSheet = getSheetCaseInsensitive(ss, "Sync Log");
+    if (logSheet && logSheet.getLastRow() > 1) {
+      const logVals = logSheet.getDataRange().getDisplayValues();
+      for (let r = logVals.length - 1; r >= 1; r--) {
+        const logName = String(logVals[r][0] || "").trim().toLowerCase();
+        if (deletedSet[logName]) {
+          logSheet.deleteRow(r + 1);
+        }
+      }
+    }
+    Logger.log("Auto-cleanup deleted " + deletedNames.length + " fault sheet(s) older than " + days + " days: " + deletedNames.join(", "));
+  }
+
+  return { deletedSheets: deletedNames, count: deletedNames.length };
+}
+
+function cleanupOldFaultSheetsManual() {
+  const res = cleanupOldFaultSheets(FAULT_CONFIG.RETENTION_DAYS);
+  const msg = res.count > 0
+    ? "Deleted " + res.count + " sheet(s) older than " + FAULT_CONFIG.RETENTION_DAYS + " days:\n\n" + res.deletedSheets.join("\n")
+    : "No fault sheets older than " + FAULT_CONFIG.RETENTION_DAYS + " days found.";
+  SpreadsheetApp.getUi().alert("Cleanup Complete", msg, SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
 // ============================================================================
@@ -573,24 +663,24 @@ function readFaultsFromSheet(params) {
 
 function loconetEncryptPwd(pwd) {
   const SBOX = [
-    0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
-    0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
-    0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
-    0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
-    0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
-    0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
-    0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
-    0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
-    0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
-    0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
-    0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
-    0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
-    0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
-    0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
-    0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
-    0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+    0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+    0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+    0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+    0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a, 0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+    0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0, 0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+    0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b, 0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+    0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85, 0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+    0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5, 0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+    0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17, 0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+    0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88, 0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+    0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c, 0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+    0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9, 0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+    0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6, 0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+    0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e, 0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+    0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94, 0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+    0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16
   ];
-  const RCON = [0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
+  const RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
   function toUtf8Bytes(str) {
     const out = [];
     for (let i = 0; i < str.length; i++) {
@@ -628,12 +718,12 @@ function loconetEncryptPwd(pwd) {
       if (r < 10) {
         for (let c = 0; c < 4; c++) {
           const i = c * 4;
-          const a0 = s[i], a1 = s[i+1], a2 = s[i+2], a3 = s[i+3];
+          const a0 = s[i], a1 = s[i + 1], a2 = s[i + 2], a3 = s[i + 3];
           const xr = a0 ^ a1 ^ a2 ^ a3;
-          s[i]   ^= xr ^ xtime(a0 ^ a1);
-          s[i+1] ^= xr ^ xtime(a1 ^ a2);
-          s[i+2] ^= xr ^ xtime(a2 ^ a3);
-          s[i+3] ^= xr ^ xtime(a3 ^ a0);
+          s[i] ^= xr ^ xtime(a0 ^ a1);
+          s[i + 1] ^= xr ^ xtime(a1 ^ a2);
+          s[i + 2] ^= xr ^ xtime(a2 ^ a3);
+          s[i + 3] ^= xr ^ xtime(a3 ^ a0);
         }
       }
       addRoundKey(r);
@@ -919,7 +1009,7 @@ function syncLocoNetDateToSheet(locoNo, dateInput, optUsername, optPassword) {
         session = parsed;
       }
     }
-  } catch (e) {}
+  } catch (e) { }
 
   let faultUrl = "";
   let rFault = null;
@@ -941,7 +1031,7 @@ function syncLocoNetDateToSheet(locoNo, dateInput, optUsername, optPassword) {
     session = loconetCreateSession(cleanLoco, username, loconetPassword);
     try {
       props.setProperty("loconet_session_v1", JSON.stringify(session));
-    } catch (e) {}
+    } catch (e) { }
     faultUrl = session.baseSessionUrl + "FaultsPage.aspx?Rep=2012";
     rFault = UrlFetchApp.fetch(faultUrl, {
       method: "get",
@@ -952,13 +1042,50 @@ function syncLocoNetDateToSheet(locoNo, dateInput, optUsername, optPassword) {
     session.cookie = loconetExtractCookies(rFault.getAllHeaders(), session.cookie);
   }
 
-  const htmlF = rFault.getContentText();
-  if (!/PagingFooter/i.test(htmlF)) {
+  let htmlActive = rFault.getContentText();
+  if (!/PagingFooter/i.test(htmlActive)) {
     throw new Error("Could not open FaultsPage.aspx on LocoNet.");
   }
 
+  // First update the main "As On Date" (ctl00$LocoSrch$txtToDate) if it differs from requested date,
+  // otherwise LocoNet rejects older dates with: "Selected Dates should be in between Main Dates".
+  const initialFields = loconetExtractFormFields(htmlActive);
+  const currentMainDate = String(initialFields["ctl00$LocoSrch$txtToDate"] || "").trim();
+  if (currentMainDate.indexOf(dt.slash) !== 0) {
+    const fGo = Object.assign({}, initialFields);
+    fGo["__EVENTTARGET"] = "";
+    fGo["__EVENTARGUMENT"] = "";
+    fGo["ctl00$LocoSrch$txtToDate"] = dt.slash;
+    fGo["ctl00$LocoSrch$btnGo"] = "Go";
+
+    let rGo = UrlFetchApp.fetch(faultUrl, {
+      method: "post",
+      contentType: "application/x-www-form-urlencoded",
+      payload: loconetBuildUrlEncoded(fGo),
+      headers: Object.assign({ Referer: faultUrl }, session.cookie ? { Cookie: session.cookie } : {}),
+      followRedirects: false,
+      muteHttpExceptions: true
+    });
+    session.cookie = loconetExtractCookies(rGo.getAllHeaders(), session.cookie);
+    if (rGo.getResponseCode() === 302) {
+      const locGo = rGo.getHeaders()["Location"] || rGo.getHeaders()["location"] || "";
+      const nextUrl = loconetResolveUrl(locGo, faultUrl);
+      rGo = UrlFetchApp.fetch(nextUrl, {
+        method: "get",
+        headers: session.cookie ? { Cookie: session.cookie } : {},
+        followRedirects: false,
+        muteHttpExceptions: true
+      });
+      session.cookie = loconetExtractCookies(rGo.getAllHeaders(), session.cookie);
+    }
+    htmlActive = rGo.getContentText();
+    if (!/PagingFooter/i.test(htmlActive)) {
+      throw new Error("Could not apply As On Date (" + dt.slash + ") on LocoNet.");
+    }
+  }
+
   // Activate Date/Time range radio in Download To Excel dialog
-  const fRdb = loconetExtractFormFields(htmlF);
+  const fRdb = loconetExtractFormFields(htmlActive);
   fRdb["__EVENTTARGET"] = "ctl00$Contentplaceholder1$PagingFooter$rdbstartdate";
   fRdb["__EVENTARGUMENT"] = "";
   delete fRdb["ctl00$Contentplaceholder1$PagingFooter$rdbsel"];
@@ -1006,7 +1133,13 @@ function syncLocoNetDateToSheet(locoNo, dateInput, optUsername, optPassword) {
     locoNo: cleanLoco
   };
 
-  if (!dlContentType.toLowerCase().includes("text/html")) {
+  if (dlContentType.toLowerCase().includes("text/html")) {
+    const htmlErr = rDl.getContentText();
+    const alertMatch = htmlErr.match(/alert\s*\(\s*['"]([^'"]+)['"]\s*\)/i);
+    if (alertMatch && !/no\s*(record|data|fault)/i.test(alertMatch[1])) {
+      throw new Error("LocoNet download rejected for " + dt.slash + ": " + alertMatch[1]);
+    }
+  } else {
     const outerBlob = rDl.getBlob().setContentType("application/zip");
     const outerEntries = Utilities.unzip(outerBlob);
     for (let eIdx = 0; eIdx < outerEntries.length; eIdx++) {

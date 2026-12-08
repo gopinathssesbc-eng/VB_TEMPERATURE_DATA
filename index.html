@@ -939,62 +939,25 @@
                     <div id="lnModuleSummarySection" style="margin-bottom: 0.85rem;">
                         <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">
                             <span style="font-size: 0.8rem; font-weight: 600; color: #cbd5e1;">Module Fault Count (tap a module to list faults)</span>
-                            <button type="button" id="lnClearModuleBtn" class="ln-clear-module-btn" onclick="selectLnModuleFilter('ALL')" style="display: none;">Show All Modules</button>
+                            <button type="button" id="lnClearModuleBtn" class="ln-clear-module-btn" onclick="selectLnModuleFilter('ALL')" style="display: none;">✕ Clear Module</button>
                         </div>
                         <div id="lnModuleSummaryGrid" class="ln-module-grid"></div>
                     </div>
 
-                    <!-- Filters -->
-                    <div class="form-row-2" style="margin-bottom: 0.6rem;">
-                        <div class="form-group">
-                            <label for="lnCoachFilter">Coach No</label>
-                            <select id="lnCoachFilter" onchange="applyLocoNetFilters()">
-                                <option value="ALL">All Coaches</option>
-                            </select>
+                    <!-- Search Fault -->
+                    <div class="form-group" style="margin-bottom: 0.85rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem;">
+                            <label for="lnFaultSearchInput" style="margin: 0;">Search Fault</label>
+                            <span id="lnSearchResultCount" style="font-size: 0.78rem; font-weight: 700; color: #38bdf8;"></span>
                         </div>
-                        <div class="form-group">
-                            <label for="lnModuleFilter">Module</label>
-                            <select id="lnModuleFilter" onchange="applyLocoNetFilters()">
-                                <option value="ALL">All Modules</option>
-                            </select>
+                        <div style="display: flex; gap: 0.45rem; align-items: center;">
+                            <input type="text" id="lnFaultSearchInput" oninput="applyLocoNetFilters()" placeholder="Search fault code, description, coach, location..." style="flex: 1;">
+                            <button type="button" id="lnFaultSearchClearBtn" class="ln-search-clear-btn" onclick="clearLnFaultSearch()" style="display: none;">Clear</button>
                         </div>
                     </div>
 
-                    <!-- View Toggle Tabs -->
-                    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.85rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.65rem;">
-                        <button type="button" id="lnTabSummary" class="btn btn-primary" onclick="switchLocoNetView('summary')" style="flex: 1; padding: 0.5rem; font-size: 0.85rem;">
-                            📊 Grouped Summary
-                        </button>
-                        <button type="button" id="lnTabRaw" class="btn btn-secondary" onclick="switchLocoNetView('raw')" style="flex: 1; padding: 0.5rem; font-size: 0.85rem;">
-                            📋 All Entries (Pages)
-                        </button>
-                    </div>
-
-                    <!-- Summary List Container -->
+                    <!-- Grouped Fault Summary List Container -->
                     <div id="lnSummaryList" class="defects-list-container"></div>
-
-                    <!-- Raw Paginated Container -->
-                    <div id="lnRawWrapper" style="display: none;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.65rem; font-size: 0.82rem; color: #cbd5e1;">
-                            <span id="lnPageInfoText">Page 1 of 1</span>
-                            <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                <select id="lnPageSizeSelect" onchange="changeLocoNetPageSize()" style="padding: 0.25rem 0.45rem; background: var(--surface-light); color: var(--text-main); border: 1px solid var(--border); border-radius: 0.35rem; font-size: 0.8rem;">
-                                    <option value="20" selected>20 / page</option>
-                                    <option value="50">50 / page</option>
-                                    <option value="100">100 / page</option>
-                                    <option value="200">200 / page</option>
-                                </select>
-                                <button type="button" class="btn btn-secondary" onclick="locoNetPrevPage()" style="padding: 0.3rem 0.65rem; font-size: 0.8rem;">‹ Prev</button>
-                                <button type="button" class="btn btn-secondary" onclick="locoNetNextPage()" style="padding: 0.3rem 0.65rem; font-size: 0.8rem;">Next ›</button>
-                            </div>
-                        </div>
-                        <div id="lnRawList" class="defects-list-container"></div>
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 0.75rem;">
-                            <button type="button" class="btn btn-secondary" onclick="locoNetPrevPage()" style="padding: 0.4rem 0.9rem; font-size: 0.82rem;">‹ Prev Page</button>
-                            <span id="lnPageInfoBottom" style="font-size: 0.82rem; color: var(--text-muted);">Page 1</span>
-                            <button type="button" class="btn btn-secondary" onclick="locoNetNextPage()" style="padding: 0.4rem 0.9rem; font-size: 0.82rem;">Next Page ›</button>
-                        </div>
-                    </div>
                 </section>
             </div>
 

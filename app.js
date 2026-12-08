@@ -10595,9 +10595,10 @@ let lnState = {
     allRows: [],
     filteredSummary: [],
     filteredRows: [],
-    viewMode: 'summary',
-    currentPage: 1,
-    pageSize: 20
+    selectedModule: 'ALL',
+    renderedGroups: [],
+    groupRowsCache: {},
+    expandedGroupKeys: {}
 };
 
 function openLocoNetFaults() {
@@ -10788,21 +10789,17 @@ async function loadLocoNetFaults(forceSyncFromLocoNet = false) {
         lnState.meta = result.meta || {};
         lnState.allSummary = Array.isArray(result.summary) ? result.summary : [];
         lnState.allRows = Array.isArray(result.rows) ? result.rows : [];
-        lnState.rawPageCache = {};
-        lnState.rawPagination = null;
-        lnState.currentPage = 1;
-        lnState.viewMode = 'summary';
+        lnState.selectedModule = 'ALL';
+        lnState.renderedGroups = [];
+        lnState.groupRowsCache = {};
+        lnState.expandedGroupKeys = {};
 
-        const tabSum = document.getElementById('lnTabSummary');
-        const tabRaw = document.getElementById('lnTabRaw');
+        const searchInp = document.getElementById('lnFaultSearchInput');
+        if (searchInp) searchInp.value = '';
+
         const sumList = document.getElementById('lnSummaryList');
-        const rawWrap = document.getElementById('lnRawWrapper');
-        if (tabSum) tabSum.className = 'btn btn-primary';
-        if (tabRaw) tabRaw.className = 'btn btn-secondary';
         if (sumList) sumList.style.display = 'flex';
-        if (rawWrap) rawWrap.style.display = 'none';
 
-        populateLocoNetFilterDropdowns();
         applyLocoNetFilters();
 
         const wrapper = document.getElementById('lnResultsWrapper');
@@ -10815,7 +10812,7 @@ async function loadLocoNetFaults(forceSyncFromLocoNet = false) {
         if (statusEl) {
             statusEl.textContent = total > 0
                 ? `✓ Loaded ${total.toLocaleString()} faults (${uniq} unique groups) from sheet "${sheetName}"${secs ? ' in ' + secs : ''}.`
-                : `Sheet "${sheetName}" loaded — 0 faults recorded for ${dateVal}.`;
+                : `Sheet "${sheetName}" has 0 faults for ${dateVal} — click "🔄 Sync from LocoNet" to fetch from server.`;
             statusEl.style.color = total > 0 ? '#10b981' : 'var(--text-muted)';
         }
     } catch (err) {
@@ -10855,47 +10852,92 @@ function syncLocoNetFaultsNow() {
 }
 window.syncLocoNetFaultsNow = syncLocoNetFaultsNow;
 
-function populateLocoNetFilterDropdowns() {
-    const coachSel = document.getElementById('lnCoachFilter');
-    const modSel = document.getElementById('lnModuleFilter');
-    const rawCoaches = (lnState.meta && Array.isArray(lnState.meta.coaches)) ? lnState.meta.coaches : [];
-    const coaches = rawCoaches.map(c => String(c || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim()).filter(Boolean);
-    const mods = (lnState.meta && Array.isArray(lnState.meta.modules)) ? lnState.meta.modules : [];
-
-    if (coachSel) {
-        let html = '<option value="ALL">All Coaches (' + coaches.length + ')</option>';
-        coaches.forEach(c => { html += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`; });
-        coachSel.innerHTML = html;
-    }
-    if (modSel) {
-        let html = '<option value="ALL">All Modules (' + mods.length + ')</option>';
-        mods.forEach(m => { html += `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`; });
-        modSel.innerHTML = html;
-    }
+function matchesLnFaultSearch(s, query) {
+    if (!query) return true;
+    const hay = [
+        s.faultCode,
+        s.faultDescription,
+        s.coachNo,
+        s.coachType,
+        s.moduleName,
+        s.basicUnit,
+        ...(Array.isArray(s.locations) ? s.locations : [])
+    ].join(' ').toLowerCase();
+    return hay.indexOf(query) !== -1;
 }
 
+function clearLnFaultSearch() {
+    const inp = document.getElementById('lnFaultSearchInput');
+    if (inp) inp.value = '';
+    applyLocoNetFilters();
+}
+window.clearLnFaultSearch = clearLnFaultSearch;
+
 function applyLocoNetFilters() {
-    const coachFilter = document.getElementById('lnCoachFilter')?.value || 'ALL';
-    const modFilter = document.getElementById('lnModuleFilter')?.value || 'ALL';
+    const modFilter = lnState.selectedModule || 'ALL';
+    const rawQuery = (document.getElementById('lnFaultSearchInput')?.value || '').trim();
+    const q = rawQuery.toLowerCase();
+    const clearBtn = document.getElementById('lnFaultSearchClearBtn');
+    if (clearBtn) clearBtn.style.display = q ? 'inline-block' : 'none';
 
     lnState.filteredRows = lnState.allRows.filter(f => {
-        const mod = f[5], coach = f[6];
-        if (coachFilter !== 'ALL' && coach !== coachFilter) return false;
+        const mod = f[5];
         if (modFilter !== 'ALL' && mod !== modFilter) return false;
+        if (q && f.join(' ').toLowerCase().indexOf(q) === -1) return false;
         return true;
     });
 
     lnState.filteredSummary = lnState.allSummary.filter(s => {
-        if (coachFilter !== 'ALL' && s.coachNo !== coachFilter) return false;
         if (modFilter !== 'ALL' && s.moduleName !== modFilter) return false;
+        if (!matchesLnFaultSearch(s, q)) return false;
         return true;
     });
 
-    lnState.currentPage = 1;
+    const countEl = document.getElementById('lnSearchResultCount');
+    if (countEl) {
+        const matchedFaultCount = lnState.filteredSummary.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+        const matchedGroupCount = lnState.filteredSummary.length;
+        if (q) {
+            countEl.textContent = `${matchedFaultCount.toLocaleString()} fault${matchedFaultCount === 1 ? '' : 's'} (${matchedGroupCount} group${matchedGroupCount === 1 ? '' : 's'}) matched`;
+            countEl.style.color = matchedFaultCount > 0 ? '#34d399' : '#f87171';
+        } else {
+            countEl.textContent = '';
+        }
+    }
+
     renderLocoNetMetaAndStats();
-    renderLocoNetActiveView();
+    renderLocoNetSummaryList();
 }
 window.applyLocoNetFilters = applyLocoNetFilters;
+
+function parseLnTimestampMs(tsStr) {
+    const str = String(tsStr || '').trim();
+    if (!str) return null;
+    let m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) {
+        return new Date(
+            parseInt(m[3], 10),
+            parseInt(m[2], 10) - 1,
+            parseInt(m[1], 10),
+            parseInt(m[4] || '0', 10),
+            parseInt(m[5] || '0', 10),
+            parseInt(m[6] || '0', 10)
+        ).getTime();
+    }
+    m = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) {
+        return new Date(
+            parseInt(m[1], 10),
+            parseInt(m[2], 10) - 1,
+            parseInt(m[3], 10),
+            parseInt(m[4] || '0', 10),
+            parseInt(m[5] || '0', 10),
+            parseInt(m[6] || '0', 10)
+        ).getTime();
+    }
+    const parsed = Date.parse(str);
+    return Number.isNaN(parsed) ? null : parsed;
+}
 
 function renderLocoNetMetaAndStats() {
     const metaEl = document.getElementById('lnMetaBanner');
@@ -10904,11 +10946,31 @@ function renderLocoNetMetaAndStats() {
     const clearModBtn = document.getElementById('lnClearModuleBtn');
     const m = lnState.meta || {};
     if (metaEl) {
+        const timeSource = (lnState.filteredSummary && lnState.filteredSummary.length > 0)
+            ? lnState.filteredSummary
+            : lnState.allSummary;
+        let minTsVal = Infinity, minTsStr = '';
+        let maxTsVal = -Infinity, maxTsStr = '';
+        (timeSource || []).forEach(s => {
+            [s.firstTime, s.lastTime].forEach(ts => {
+                const tStr = String(ts || '').trim();
+                if (!tStr) return;
+                const ms = parseLnTimestampMs(tStr);
+                if (ms !== null) {
+                    if (ms < minTsVal) { minTsVal = ms; minTsStr = tStr; }
+                    if (ms > maxTsVal) { maxTsVal = ms; maxTsStr = tStr; }
+                }
+            });
+        });
+        const fromDisplay = minTsStr || m.fromDate || '-';
+        const toDisplay = maxTsStr || m.toDate || '-';
+
         metaEl.innerHTML = `
             <strong>Loco:</strong> ${escapeHtml(m.locoNo || '-')} &nbsp;|&nbsp;
             <strong>Zone/Shed:</strong> ${escapeHtml(m.zone || '-')} / ${escapeHtml(m.shed || '-')} &nbsp;|&nbsp;
             <strong>Type:</strong> ${escapeHtml(m.locoType || '-')} &nbsp;|&nbsp;
-            <strong>Window:</strong> ${escapeHtml(m.fromDate || '')} → ${escapeHtml(m.toDate || '')}
+            <strong>From:</strong> ${escapeHtml(fromDisplay)} &nbsp;|&nbsp;
+            <strong>To:</strong> ${escapeHtml(toDisplay)}
         `;
     }
     const filteredTotalCount = lnState.filteredSummary.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
@@ -10924,21 +10986,25 @@ function renderLocoNetMetaAndStats() {
             makeCard('Unique Groups', lnState.filteredSummary.length, '#a78bfa');
     }
 
-    const coachFilter = document.getElementById('lnCoachFilter')?.value || 'ALL';
-    const modFilter = document.getElementById('lnModuleFilter')?.value || 'ALL';
+    const modFilter = lnState.selectedModule || 'ALL';
+    const q = (document.getElementById('lnFaultSearchInput')?.value || '').trim().toLowerCase();
 
     if (clearModBtn) {
         clearModBtn.style.display = (modFilter !== 'ALL') ? 'inline-block' : 'none';
+        if (modFilter !== 'ALL') clearModBtn.textContent = `✕ Clear (${modFilter})`;
     }
 
     if (modGridEl) {
         const modStats = {};
+        let totalAllModsCount = 0;
         lnState.allSummary.forEach(s => {
-            if (coachFilter !== 'ALL' && s.coachNo !== coachFilter) return;
+            if (!matchesLnFaultSearch(s, q)) return;
             const modName = String(s.moduleName || 'Unknown').trim() || 'Unknown';
+            const cnt = Number(s.count) || 0;
             if (!modStats[modName]) modStats[modName] = { count: 0, groups: 0 };
-            modStats[modName].count += (Number(s.count) || 0);
+            modStats[modName].count += cnt;
             modStats[modName].groups += 1;
+            totalAllModsCount += cnt;
         });
 
         const sortedMods = Object.keys(modStats).sort((a, b) => {
@@ -10947,9 +11013,15 @@ function renderLocoNetMetaAndStats() {
         });
 
         if (sortedMods.length === 0) {
-            modGridEl.innerHTML = '<div style="grid-column:1/-1; font-size:0.8rem; color:var(--text-muted); text-align:center; padding:0.4rem;">No modules with faults for current filter.</div>';
+            modGridEl.innerHTML = '<div style="grid-column:1/-1; font-size:0.8rem; color:var(--text-muted); text-align:center; padding:0.4rem;">No modules match current search.</div>';
         } else {
-            modGridEl.innerHTML = sortedMods.map(modName => {
+            const allCard = `
+                <button type="button" class="ln-module-btn${modFilter === 'ALL' ? ' active' : ''}" data-module="ALL" onclick="selectLnModuleFilter('ALL')">
+                    <span class="ln-module-name">All Modules</span>
+                    <span class="ln-module-count">${totalAllModsCount.toLocaleString()}</span>
+                </button>
+            `;
+            modGridEl.innerHTML = allCard + sortedMods.map(modName => {
                 const st = modStats[modName];
                 const isActive = (modFilter === modName);
                 return `
@@ -10964,39 +11036,15 @@ function renderLocoNetMetaAndStats() {
 }
 
 function selectLnModuleFilter(moduleName) {
-    const modSel = document.getElementById('lnModuleFilter');
-    if (!modSel) return;
     const target = moduleName || 'ALL';
-    modSel.value = target;
+    const nextMod = (target !== 'ALL' && lnState.selectedModule === target) ? 'ALL' : target;
+    lnState.selectedModule = nextMod;
     applyLocoNetFilters();
-    if (target !== 'ALL') {
-        const listTarget = lnState.viewMode === 'raw'
-            ? document.getElementById('lnRawWrapper')
-            : document.getElementById('lnSummaryList');
-        listTarget?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (nextMod !== 'ALL') {
+        document.getElementById('lnSummaryList')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 }
 window.selectLnModuleFilter = selectLnModuleFilter;
-
-function switchLocoNetView(mode) {
-    lnState.viewMode = (mode === 'raw') ? 'raw' : 'summary';
-    const tabSum = document.getElementById('lnTabSummary');
-    const tabRaw = document.getElementById('lnTabRaw');
-    const sumList = document.getElementById('lnSummaryList');
-    const rawWrap = document.getElementById('lnRawWrapper');
-
-    if (tabSum) tabSum.className = lnState.viewMode === 'summary' ? 'btn btn-primary' : 'btn btn-secondary';
-    if (tabRaw) tabRaw.className = lnState.viewMode === 'raw' ? 'btn btn-primary' : 'btn btn-secondary';
-    if (sumList) sumList.style.display = lnState.viewMode === 'summary' ? 'flex' : 'none';
-    if (rawWrap) rawWrap.style.display = lnState.viewMode === 'raw' ? 'block' : 'none';
-    renderLocoNetActiveView();
-}
-window.switchLocoNetView = switchLocoNetView;
-
-function renderLocoNetActiveView() {
-    if (lnState.viewMode === 'raw') renderLocoNetRawPage();
-    else renderLocoNetSummaryList();
-}
 
 function getLnCatColors(cat) {
     if (cat === 'A') return 'background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45);';
@@ -11005,18 +11053,135 @@ function getLnCatColors(cat) {
     return 'background: rgba(56,189,248,0.2); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.45);';
 }
 
+function getLnGroupKey(s) {
+    const coach = String(s.coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
+    const unit = String(s.basicUnit || '').trim();
+    const mod = String(s.moduleName || '').trim();
+    const code = String(s.faultCode || '').trim();
+    const desc = String(s.faultDescription || '').trim();
+    return `${coach}|${unit}|${mod}|${code}|${desc}`;
+}
+
+function renderLnGroupDrawerHtml(entries) {
+    if (!entries || entries.length === 0) {
+        return '<div style="padding:0.65rem; text-align:center; font-size:0.78rem; color:var(--text-muted);">No individual fault entries found for this group.</div>';
+    }
+    return `
+        <div style="font-size:0.75rem; font-weight:600; color:#38bdf8; margin-bottom:0.45rem;">
+            Showing all ${entries.length.toLocaleString()} fault${entries.length === 1 ? '' : 's'} in this group:
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+            ${entries.map((f, i) => `
+                <div style="padding: 0.45rem 0.65rem; border-radius: 0.4rem; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18); font-size: 0.78rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem;">
+                    <span style="color:#e2e8f0; font-weight:600;">
+                        <span style="color:#94a3b8; margin-right:0.35rem;">#${i + 1}</span>
+                        🕒 ${escapeHtml(f.timestamp || '-')}
+                    </span>
+                    <span style="color:#94a3b8;">📍 ${escapeHtml(f.location || '-')}</span>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+async function toggleLnGroupDetails(idx) {
+    const s = lnState.renderedGroups && lnState.renderedGroups[idx];
+    if (!s) return;
+    const key = getLnGroupKey(s);
+    const drawer = document.getElementById(`lnGroupDrawer-${idx}`);
+    const arrow = document.getElementById(`lnGroupArrow-${idx}`);
+    if (!drawer) return;
+
+    if (lnState.expandedGroupKeys[key]) {
+        delete lnState.expandedGroupKeys[key];
+        drawer.style.display = 'none';
+        if (arrow) arrow.textContent = `▾ View all ${Number(s.count || 0).toLocaleString()}`;
+        return;
+    }
+
+    lnState.expandedGroupKeys[key] = true;
+    drawer.style.display = 'block';
+    if (arrow) arrow.textContent = '▴ Hide faults';
+
+    if (lnState.groupRowsCache[key]) {
+        drawer.innerHTML = renderLnGroupDrawerHtml(lnState.groupRowsCache[key]);
+        return;
+    }
+
+    drawer.innerHTML = `<div style="padding:0.75rem; text-align:center; font-size:0.8rem; color:#38bdf8;">Loading all ${Number(s.count || 0).toLocaleString()} faults in this group...</div>`;
+
+    try {
+        const cleanCoach = String(s.coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
+        const modName = String(s.moduleName || '').trim();
+        const codeStr = String(s.faultCode || '').trim();
+        const descStr = String(s.faultDescription || '').trim();
+        const unitStr = String(s.basicUnit || '').trim();
+
+        const coachParam = cleanCoach ? encodeURIComponent(cleanCoach) : 'ALL';
+        const modParam = modName ? encodeURIComponent(modName) : 'ALL';
+        const searchTerm = codeStr || descStr;
+        const searchParam = searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : '';
+
+        const allMatched = [];
+        let pageNum = 1;
+        let totalPages = 1;
+
+        while (pageNum <= totalPages) {
+            const url = buildFaultSheetApiUrl('get_faults', 'page', false) +
+                `&coach=${coachParam}&module=${modParam}${searchParam}&page=${pageNum}&pageSize=2000`;
+            const res = await fetch(url);
+            const result = await res.json();
+            if (result.status !== 'success') throw new Error(result.message || 'Failed to load group faults');
+
+            totalPages = (result.pagination && result.pagination.totalPages) ? result.pagination.totalPages : 1;
+            const pageFaults = Array.isArray(result.faults) ? result.faults : [];
+            pageFaults.forEach(f => {
+                const fCoach = String(f.coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
+                const fUnit = String(f.basicUnit || '').trim();
+                const fMod = String(f.moduleName || '').trim();
+                const fCode = String(f.faultCode || '').trim();
+                const fDesc = String(f.faultDescription || '').trim();
+                if (fCoach === cleanCoach && fUnit === unitStr && fMod === modName && fCode === codeStr && fDesc === descStr) {
+                    allMatched.push(f);
+                }
+            });
+            pageNum++;
+        }
+
+        lnState.groupRowsCache[key] = allMatched;
+        if (lnState.expandedGroupKeys[key]) {
+            const latestDrawer = document.getElementById(`lnGroupDrawer-${idx}`);
+            if (latestDrawer) latestDrawer.innerHTML = renderLnGroupDrawerHtml(allMatched);
+        }
+    } catch (err) {
+        if (lnState.expandedGroupKeys[key]) {
+            const latestDrawer = document.getElementById(`lnGroupDrawer-${idx}`);
+            if (latestDrawer) {
+                latestDrawer.innerHTML = `<div style="padding:0.65rem; text-align:center; font-size:0.78rem; color:#f87171;">Error loading faults: ${escapeHtml(err.message || 'Network error')}</div>`;
+            }
+        }
+    }
+}
+window.toggleLnGroupDetails = toggleLnGroupDetails;
+
 function renderLocoNetSummaryList() {
     const container = document.getElementById('lnSummaryList');
     if (!container) return;
     if (lnState.filteredSummary.length === 0) {
+        lnState.renderedGroups = [];
         container.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text-muted);">No matching faults found.</div>';
         return;
     }
-    const modFilter = document.getElementById('lnModuleFilter')?.value || 'ALL';
-    const items = (modFilter !== 'ALL') ? lnState.filteredSummary : lnState.filteredSummary.slice(0, 300);
-    container.innerHTML = items.map((s, idx) => `
+    const items = lnState.filteredSummary;
+    lnState.renderedGroups = items;
+
+    container.innerHTML = items.map((s, idx) => {
+        const key = getLnGroupKey(s);
+        const isExpanded = Boolean(lnState.expandedGroupKeys[key]);
+        const cachedEntries = isExpanded ? lnState.groupRowsCache[key] : null;
+        return `
         <div class="defect-list-item" style="border-left: 3px solid ${s.category === 'A' ? '#ef4444' : s.category === 'B' ? '#f59e0b' : '#38bdf8'};">
-            <div class="defect-item-main" style="cursor:default;">
+            <div class="defect-item-main" onclick="toggleLnGroupDetails(${idx})" style="cursor:pointer;">
                 <div class="defect-item-badges">
                     <span class="defect-badge-index">#${idx + 1}</span>
                     <span class="defect-badge-coach">${escapeHtml(s.coachNo)}${s.coachType ? ' (' + escapeHtml(s.coachType) + ')' : ''}</span>
@@ -11027,125 +11192,18 @@ function renderLocoNetSummaryList() {
                 <div style="font-weight:600;color:#f8fafc;margin:0.35rem 0 0.2rem;font-size:0.9rem;">
                     [${escapeHtml(s.faultCode)}] ${escapeHtml(s.faultDescription)}
                 </div>
-                <div style="font-size:0.78rem;color:var(--text-muted);">
-                    First: ${escapeHtml(s.firstTime)} &nbsp;|&nbsp; Last: ${escapeHtml(s.lastTime)}
-                    ${s.locations && s.locations.length ? `<br>Locations: ${escapeHtml(s.locations.join(', '))}` : ''}
+                <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; font-size:0.78rem; color:var(--text-muted);">
+                    <div>
+                        First: ${escapeHtml(s.firstTime)} &nbsp;|&nbsp; Last: ${escapeHtml(s.lastTime)}
+                        ${s.locations && s.locations.length ? `<br>Locations: ${escapeHtml(s.locations.join(', '))}` : ''}
+                    </div>
+                    <span id="lnGroupArrow-${idx}" style="color:#38bdf8; font-weight:600; font-size:0.76rem; white-space:nowrap;">${isExpanded ? '▴ Hide faults' : `▾ View all ${Number(s.count || 0).toLocaleString()}`}</span>
                 </div>
             </div>
-        </div>
-    `).join('');
-}
-
-function getLnFilterQuerySuffix() {
-    const coachFilter = document.getElementById('lnCoachFilter')?.value || 'ALL';
-    const modFilter = document.getElementById('lnModuleFilter')?.value || 'ALL';
-    return `&coach=${encodeURIComponent(coachFilter)}&module=${encodeURIComponent(modFilter)}`;
-}
-
-async function fetchLocoNetRawPage(pageNum) {
-    const container = document.getElementById('lnRawList');
-    const infoTop = document.getElementById('lnPageInfoText');
-    const infoBot = document.getElementById('lnPageInfoBottom');
-    if (!container) return;
-
-    const filterSuffix = getLnFilterQuerySuffix();
-    const cacheKey = `${pageNum}_${lnState.pageSize}_${filterSuffix}`;
-    if (lnState.rawPageCache && lnState.rawPageCache[cacheKey]) {
-        const cached = lnState.rawPageCache[cacheKey];
-        lnState.rawPagination = cached.pagination;
-        renderLocoNetRawEntries(cached.faults, cached.pagination);
-        return;
-    }
-
-    container.innerHTML = '<div style="padding:1.5rem;text-align:center;color:#38bdf8;">Loading page ' + pageNum + ' from Google Sheet...</div>';
-    if (infoTop) infoTop.textContent = 'Loading...';
-
-    try {
-        const url = buildFaultSheetApiUrl('get_faults', 'page', false) + `&page=${pageNum}&pageSize=${lnState.pageSize}` + filterSuffix;
-        const res = await fetch(url);
-        const result = await res.json();
-        if (result.status !== 'success') throw new Error(result.message || 'Failed to load page');
-
-        const pag = result.pagination || { page: pageNum, pageSize: lnState.pageSize, totalPages: 1, totalRecords: 0 };
-        const faults = Array.isArray(result.faults) ? result.faults : [];
-        if (!lnState.rawPageCache) lnState.rawPageCache = {};
-        lnState.rawPageCache[cacheKey] = { pagination: pag, faults };
-        lnState.rawPagination = pag;
-        lnState.currentPage = pag.page;
-        renderLocoNetRawEntries(faults, pag);
-    } catch (err) {
-        container.innerHTML = `<div style="padding:1.5rem;text-align:center;color:#f87171;">Error loading page: ${escapeHtml(err.message || 'Network error')}</div>`;
-    }
-}
-
-function renderLocoNetRawEntries(faults, pag) {
-    const container = document.getElementById('lnRawList');
-    const infoTop = document.getElementById('lnPageInfoText');
-    const infoBot = document.getElementById('lnPageInfoBottom');
-    if (!container) return;
-
-    const curPage = pag ? pag.page : lnState.currentPage;
-    const totalPages = pag ? pag.totalPages : 1;
-    const total = pag ? pag.totalRecords : faults.length;
-    const pageSize = pag ? pag.pageSize : lnState.pageSize;
-    const startIdx = (curPage - 1) * pageSize;
-
-    const pageStr = `Page ${curPage} of ${totalPages} (${total.toLocaleString()} rows)`;
-    if (infoTop) infoTop.textContent = pageStr;
-    if (infoBot) infoBot.textContent = `Page ${curPage} / ${totalPages}`;
-
-    if (!faults || faults.length === 0) {
-        container.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text-muted);">No matching fault entries found.</div>';
-        return;
-    }
-
-    container.innerHTML = faults.map((f, i) => `
-        <div class="defect-list-item">
-            <div class="defect-item-main" style="cursor:default;">
-                <div class="defect-item-badges">
-                    <span class="defect-badge-index">#${startIdx + i + 1}</span>
-                    <span class="defect-badge-coach">${escapeHtml(String(f.coachNo || '').replace(/_x0000_/g, '').trim())} (${escapeHtml(f.coachType || '')})</span>
-                    <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;${getLnCatColors(f.category)}">Cat ${escapeHtml(f.category)}</span>
-                    <span class="defect-badge-cat">${escapeHtml(f.moduleName)} | ${escapeHtml(f.basicUnit)}</span>
-                </div>
-                <div style="font-weight:600;color:#f8fafc;margin:0.3rem 0 0.15rem;font-size:0.88rem;">
-                    [${escapeHtml(f.faultCode)}] ${escapeHtml(f.faultDescription)}
-                </div>
-                <div style="font-size:0.78rem;color:var(--text-muted);">
-                    🕒 ${escapeHtml(f.timestamp)} &nbsp;|&nbsp; 📍 ${escapeHtml(f.location || '-')}
-                </div>
+            <div id="lnGroupDrawer-${idx}" style="display:${isExpanded ? 'block' : 'none'}; margin-top:0.65rem; padding-top:0.65rem; border-top:1px solid rgba(148,163,184,0.2);">
+                ${isExpanded && cachedEntries ? renderLnGroupDrawerHtml(cachedEntries) : ''}
             </div>
         </div>
-    `).join('');
+        `;
+    }).join('');
 }
-
-function renderLocoNetRawPage() {
-    fetchLocoNetRawPage(lnState.currentPage);
-}
-
-function locoNetNextPage() {
-    const totalPages = lnState.rawPagination ? lnState.rawPagination.totalPages : 1;
-    if (lnState.currentPage < totalPages) {
-        lnState.currentPage++;
-        fetchLocoNetRawPage(lnState.currentPage);
-        document.getElementById('lnRawWrapper')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-}
-window.locoNetNextPage = locoNetNextPage;
-
-function locoNetPrevPage() {
-    if (lnState.currentPage > 1) {
-        lnState.currentPage--;
-        fetchLocoNetRawPage(lnState.currentPage);
-        document.getElementById('lnRawWrapper')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-}
-window.locoNetPrevPage = locoNetPrevPage;
-
-function changeLocoNetPageSize() {
-    const sel = document.getElementById('lnPageSizeSelect');
-    lnState.pageSize = parseInt(sel?.value || '20', 10) || 20;
-    lnState.currentPage = 1;
-    fetchLocoNetRawPage(1);
-}
-window.changeLocoNetPageSize = changeLocoNetPageSize;
