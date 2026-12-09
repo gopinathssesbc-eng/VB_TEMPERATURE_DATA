@@ -18,7 +18,7 @@
 
 const FAULT_CONFIG = {
   SPREADSHEET_ID: "1kQKzs8h_G9HHsaGEdkOhl42OV-5bKIG96qUd1jGeVwU",
-  DEFAULT_LOCOS: ["235291"],
+  DEFAULT_LOCOS: ["235291", "235363"],
   LOCONET_USERNAME: "train18_erms",
   LOCONET_PASSWORD: "emupropulsion",
   DEFAULT_ZONE: "ER",
@@ -999,10 +999,11 @@ function syncLocoNetDateToSheet(locoNo, dateInput, optUsername, optPassword) {
   const username = String(optUsername || FAULT_CONFIG.LOCONET_USERNAME).trim();
   const loconetPassword = String(optPassword || FAULT_CONFIG.LOCONET_PASSWORD).trim();
 
+  const sessionPropKey = "loconet_session_v1_" + cleanLoco;
   const props = PropertiesService.getScriptProperties();
   let session = null;
   try {
-    const cachedStr = props.getProperty("loconet_session_v1");
+    const cachedStr = props.getProperty(sessionPropKey);
     if (cachedStr) {
       const parsed = JSON.parse(cachedStr);
       if (parsed && parsed.cookie && parsed.baseSessionUrl && parsed.locoNo === cleanLoco && (Date.now() - (parsed.createdAt || 0)) < 12 * 60 * 1000) {
@@ -1030,7 +1031,7 @@ function syncLocoNetDateToSheet(locoNo, dateInput, optUsername, optPassword) {
   if (!session) {
     session = loconetCreateSession(cleanLoco, username, loconetPassword);
     try {
-      props.setProperty("loconet_session_v1", JSON.stringify(session));
+      props.setProperty(sessionPropKey, JSON.stringify(session));
     } catch (e) { }
     faultUrl = session.baseSessionUrl + "FaultsPage.aspx?Rep=2012";
     rFault = UrlFetchApp.fetch(faultUrl, {

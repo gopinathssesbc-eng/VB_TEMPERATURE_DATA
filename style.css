@@ -3117,7 +3117,7 @@ select.rm-edit-input option {
 /* LocoNet Module-wise Fault Summary */
 .ln-module-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
     gap: 0.5rem;
 }
 
@@ -3166,12 +3166,12 @@ button.ln-module-btn.active .ln-module-name {
 
 .ln-module-count {
     flex-shrink: 0;
-    padding: 0.16rem 0.5rem;
+    padding: 0.16rem 0.48rem;
     border-radius: 9999px;
     background: rgba(251, 191, 36, 0.15);
     border: 1px solid rgba(251, 191, 36, 0.42);
     color: #fcd34d;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 700;
     white-space: nowrap;
 }

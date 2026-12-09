@@ -10997,6 +10997,7 @@ function renderLocoNetMetaAndStats() {
     if (modGridEl) {
         const modStats = {};
         let totalAllModsCount = 0;
+        let totalAllModsGroups = 0;
         lnState.allSummary.forEach(s => {
             if (!matchesLnFaultSearch(s, q)) return;
             const modName = String(s.moduleName || 'Unknown').trim() || 'Unknown';
@@ -11005,6 +11006,7 @@ function renderLocoNetMetaAndStats() {
             modStats[modName].count += cnt;
             modStats[modName].groups += 1;
             totalAllModsCount += cnt;
+            totalAllModsGroups += 1;
         });
 
         const sortedMods = Object.keys(modStats).sort((a, b) => {
@@ -11018,7 +11020,7 @@ function renderLocoNetMetaAndStats() {
             const allCard = `
                 <button type="button" class="ln-module-btn${modFilter === 'ALL' ? ' active' : ''}" data-module="ALL" onclick="selectLnModuleFilter('ALL')">
                     <span class="ln-module-name">All Modules</span>
-                    <span class="ln-module-count">${totalAllModsCount.toLocaleString()}</span>
+                    <span class="ln-module-count">${totalAllModsCount.toLocaleString()} (${totalAllModsGroups.toLocaleString()})</span>
                 </button>
             `;
             modGridEl.innerHTML = allCard + sortedMods.map(modName => {
@@ -11027,7 +11029,7 @@ function renderLocoNetMetaAndStats() {
                 return `
                     <button type="button" class="ln-module-btn${isActive ? ' active' : ''}" data-module="${escapeHtml(modName)}" onclick="selectLnModuleFilter(this.getAttribute('data-module'))">
                         <span class="ln-module-name">${escapeHtml(modName)}</span>
-                        <span class="ln-module-count">${st.count.toLocaleString()}</span>
+                        <span class="ln-module-count">${st.count.toLocaleString()} (${st.groups.toLocaleString()})</span>
                     </button>
                 `;
             }).join('');
