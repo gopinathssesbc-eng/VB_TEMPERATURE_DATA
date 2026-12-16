@@ -15,12 +15,13 @@
     <meta name="robots" content="index, follow">
 
     <!-- Open Graph (Social Media) -->
-    <meta property="og:title" content="VB Escorting App">
-    <meta property="og:description" content="Monitor and log axle temperature data and arrival reports for railway coaches seamlessly.">
+    <meta property="og:title" content="VB APP">
+    <meta property="og:description"
+        content="Monitor and log axle temperature data and arrival reports for railway coaches seamlessly.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://gopinathssesbc-eng.github.io/VB_TEMPERATURE_DATA/">
 
-    <title>VB Escorting App</title>
+    <title>VB APP</title>
 
     <!-- PWA & Mobile Web App Meta Tags -->
     <link rel="manifest" href="manifest.json">
@@ -28,7 +29,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="VB Escort">
+    <meta name="apple-mobile-web-app-title" content="VB APP">
 
     <!-- App Icons -->
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -36,7 +37,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="shortcut icon" href="icons/favicon.png">
 
-    <link rel="stylesheet" href="style.css?v=6.4">
+    <link rel="stylesheet" href="style.css?v=6.5">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- PDF.js Text Layer CSS -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css">
@@ -54,7 +55,7 @@
     <!-- Password Modal -->
     <div id="passwordModal" class="modal-overlay">
         <div class="modal-content">
-            <h1 class="modal-app-title">VB Escorting App</h1>
+            <h1 class="modal-app-title">VB APP</h1>
             <h2>Enter Password</h2>
             <form id="passwordForm" onsubmit="event.preventDefault();">
                 <div class="password-input-wrapper">
@@ -69,7 +70,7 @@
             <p id="passwordError" class="error-message hidden">Incorrect password. Try again.</p>
             <div
                 style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
-                v 6.4
+                v 6.5
             </div>
         </div>
     </div>
@@ -77,15 +78,26 @@
     <!-- Main Menu Screen -->
     <div class="container screen" id="menuScreen" style="display: none;">
         <header class="menu-header">
-            <h1 class="menu-app-title">VB Escorting App</h1>
+            <div class="menu-header-spacer"></div>
+            <h1 class="menu-app-title">VB APP</h1>
+            <button type="button" class="menu-logout-btn" onclick="logoutFromApp()" title="Logout">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span>Logout</span>
+            </button>
         </header>
         <main class="menu-grid">
             <button id="installAppBtn" class="menu-card install-menu-card" style="display: none;">
                 <div class="menu-card-icon icon-install">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                        <polyline points="7 10 12 15 17 10"/>
-                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
                 </div>
                 <div class="menu-card-content">
@@ -97,8 +109,9 @@
             <!-- 1. Enter Temperature Data -->
             <button type="button" class="menu-card primary-menu-card" onclick="openDataEntry()">
                 <div class="menu-card-icon icon-temp">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" />
                     </svg>
                 </div>
                 <div class="menu-card-content">
@@ -111,10 +124,11 @@
             <!-- 2. Arrival Report -->
             <button type="button" class="menu-card secondary-menu-card" onclick="openArrivalReport()">
                 <div class="menu-card-icon icon-arrival">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
-                        <rect x="9" y="3" width="6" height="4" rx="2"/>
-                        <path d="m9 14 2 2 4-4"/>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                        <rect x="9" y="3" width="6" height="4" rx="2" />
+                        <path d="m9 14 2 2 4-4" />
                     </svg>
                 </div>
                 <div class="menu-card-content">
@@ -125,10 +139,13 @@
             </button>
 
             <!-- 3. Maintenance Remarks -->
-            <button type="button" class="menu-card maintenance-menu-card" id="btnMaintenanceRemarks" onclick="openMaintenanceRemarks()">
+            <button type="button" class="menu-card maintenance-menu-card" id="btnMaintenanceRemarks"
+                onclick="openMaintenanceRemarks()">
                 <div class="menu-card-icon icon-maintenance">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path
+                            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
                     </svg>
                 </div>
                 <div class="menu-card-content">
@@ -139,11 +156,14 @@
             </button>
 
             <!-- 4. Rail Madad Feedback Report -->
-            <button type="button" class="menu-card railmadad-menu-card" id="btnRailMadadReport" onclick="openRailMadadReport()">
+            <button type="button" class="menu-card railmadad-menu-card" id="btnRailMadadReport"
+                onclick="openRailMadadReport()">
                 <div class="menu-card-icon icon-railmadad">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-                        <path d="m9 11 2 2 4-4"/>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path
+                            d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                        <path d="m9 11 2 2 4-4" />
                     </svg>
                 </div>
                 <div class="menu-card-content">
@@ -155,12 +175,14 @@
 
             <!-- 3. Rake Dashboards (Expandable) -->
             <div class="dashboards-wrapper">
-                <button type="button" class="menu-card dashboards-menu-card" id="rakeDashboardsBtn" onclick="toggleRakeDashboards()">
+                <button type="button" class="menu-card dashboards-menu-card" id="rakeDashboardsBtn"
+                    onclick="toggleRakeDashboards()">
                     <div class="menu-card-icon icon-dashboards">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="18" y1="20" x2="18" y2="10"/>
-                            <line x1="12" y1="20" x2="12" y2="4"/>
-                            <line x1="6" y1="20" x2="6" y2="14"/>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="20" x2="18" y2="10" />
+                            <line x1="12" y1="20" x2="12" y2="4" />
+                            <line x1="6" y1="20" x2="6" y2="14" />
                         </svg>
                     </div>
                     <div class="menu-card-content">
@@ -174,13 +196,13 @@
                     <button type="button" class="dashboard-item" onclick="openDashboard('IC2021')">
                         <div class="train-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="4" y="3" width="16" height="16" rx="2"/>
-                                <path d="M4 11h16"/>
-                                <path d="M12 3v8"/>
-                                <path d="m8 19-2 3"/>
-                                <path d="m16 19 2 3"/>
-                                <circle cx="8" cy="15" r="1" fill="currentColor"/>
-                                <circle cx="16" cy="15" r="1" fill="currentColor"/>
+                                <rect x="4" y="3" width="16" height="16" rx="2" />
+                                <path d="M4 11h16" />
+                                <path d="M12 3v8" />
+                                <path d="m8 19-2 3" />
+                                <path d="m16 19 2 3" />
+                                <circle cx="8" cy="15" r="1" fill="currentColor" />
+                                <circle cx="16" cy="15" r="1" fill="currentColor" />
                             </svg>
                         </div>
                         <div class="item-info">
@@ -193,13 +215,13 @@
                     <button type="button" class="dashboard-item" onclick="openDashboard('IC2058')">
                         <div class="train-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="4" y="3" width="16" height="16" rx="2"/>
-                                <path d="M4 11h16"/>
-                                <path d="M12 3v8"/>
-                                <path d="m8 19-2 3"/>
-                                <path d="m16 19 2 3"/>
-                                <circle cx="8" cy="15" r="1" fill="currentColor"/>
-                                <circle cx="16" cy="15" r="1" fill="currentColor"/>
+                                <rect x="4" y="3" width="16" height="16" rx="2" />
+                                <path d="M4 11h16" />
+                                <path d="M12 3v8" />
+                                <path d="m8 19-2 3" />
+                                <path d="m16 19 2 3" />
+                                <circle cx="8" cy="15" r="1" fill="currentColor" />
+                                <circle cx="16" cy="15" r="1" fill="currentColor" />
                             </svg>
                         </div>
                         <div class="item-info">
@@ -212,13 +234,13 @@
                     <button type="button" class="dashboard-item" onclick="openDashboard('IC2059')">
                         <div class="train-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="4" y="3" width="16" height="16" rx="2"/>
-                                <path d="M4 11h16"/>
-                                <path d="M12 3v8"/>
-                                <path d="m8 19-2 3"/>
-                                <path d="m16 19 2 3"/>
-                                <circle cx="8" cy="15" r="1" fill="currentColor"/>
-                                <circle cx="16" cy="15" r="1" fill="currentColor"/>
+                                <rect x="4" y="3" width="16" height="16" rx="2" />
+                                <path d="M4 11h16" />
+                                <path d="M12 3v8" />
+                                <path d="m8 19-2 3" />
+                                <path d="m16 19 2 3" />
+                                <circle cx="8" cy="15" r="1" fill="currentColor" />
+                                <circle cx="16" cy="15" r="1" fill="currentColor" />
                             </svg>
                         </div>
                         <div class="item-info">
@@ -231,13 +253,13 @@
                     <button type="button" class="dashboard-item" onclick="openDashboard('IC2029')">
                         <div class="train-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="4" y="3" width="16" height="16" rx="2"/>
-                                <path d="M4 11h16"/>
-                                <path d="M12 3v8"/>
-                                <path d="m8 19-2 3"/>
-                                <path d="m16 19 2 3"/>
-                                <circle cx="8" cy="15" r="1" fill="currentColor"/>
-                                <circle cx="16" cy="15" r="1" fill="currentColor"/>
+                                <rect x="4" y="3" width="16" height="16" rx="2" />
+                                <path d="M4 11h16" />
+                                <path d="M12 3v8" />
+                                <path d="m8 19-2 3" />
+                                <path d="m16 19 2 3" />
+                                <circle cx="8" cy="15" r="1" fill="currentColor" />
+                                <circle cx="16" cy="15" r="1" fill="currentColor" />
                             </svg>
                         </div>
                         <div class="item-info">
@@ -250,13 +272,13 @@
                     <button type="button" class="dashboard-item" onclick="openDashboard('IC2008')">
                         <div class="train-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="4" y="3" width="16" height="16" rx="2"/>
-                                <path d="M4 11h16"/>
-                                <path d="M12 3v8"/>
-                                <path d="m8 19-2 3"/>
-                                <path d="m16 19 2 3"/>
-                                <circle cx="8" cy="15" r="1" fill="currentColor"/>
-                                <circle cx="16" cy="15" r="1" fill="currentColor"/>
+                                <rect x="4" y="3" width="16" height="16" rx="2" />
+                                <path d="M4 11h16" />
+                                <path d="M12 3v8" />
+                                <path d="m8 19-2 3" />
+                                <path d="m16 19 2 3" />
+                                <circle cx="8" cy="15" r="1" fill="currentColor" />
+                                <circle cx="16" cy="15" r="1" fill="currentColor" />
                             </svg>
                         </div>
                         <div class="item-info">
@@ -269,13 +291,13 @@
                     <button type="button" class="dashboard-item" onclick="openDashboard('IC2006')">
                         <div class="train-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="4" y="3" width="16" height="16" rx="2"/>
-                                <path d="M4 11h16"/>
-                                <path d="M12 3v8"/>
-                                <path d="m8 19-2 3"/>
-                                <path d="m16 19 2 3"/>
-                                <circle cx="8" cy="15" r="1" fill="currentColor"/>
-                                <circle cx="16" cy="15" r="1" fill="currentColor"/>
+                                <rect x="4" y="3" width="16" height="16" rx="2" />
+                                <path d="M4 11h16" />
+                                <path d="M12 3v8" />
+                                <path d="m8 19-2 3" />
+                                <path d="m16 19 2 3" />
+                                <circle cx="8" cy="15" r="1" fill="currentColor" />
+                                <circle cx="16" cy="15" r="1" fill="currentColor" />
                             </svg>
                         </div>
                         <div class="item-info">
@@ -288,13 +310,13 @@
                     <button type="button" class="dashboard-item" onclick="openDashboard('IC2015')">
                         <div class="train-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="4" y="3" width="16" height="16" rx="2"/>
-                                <path d="M4 11h16"/>
-                                <path d="M12 3v8"/>
-                                <path d="m8 19-2 3"/>
-                                <path d="m16 19 2 3"/>
-                                <circle cx="8" cy="15" r="1" fill="currentColor"/>
-                                <circle cx="16" cy="15" r="1" fill="currentColor"/>
+                                <rect x="4" y="3" width="16" height="16" rx="2" />
+                                <path d="M4 11h16" />
+                                <path d="M12 3v8" />
+                                <path d="m8 19-2 3" />
+                                <path d="m16 19 2 3" />
+                                <circle cx="8" cy="15" r="1" fill="currentColor" />
+                                <circle cx="16" cy="15" r="1" fill="currentColor" />
                             </svg>
                         </div>
                         <div class="item-info">
@@ -307,12 +329,16 @@
             </div>
 
             <!-- 5. LocoNet Fault Data -->
-            <button type="button" class="menu-card dashboards-menu-card" id="btnLocoNetFaults" onclick="openLocoNetFaults()">
-                <div class="menu-card-icon" style="background: linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(225, 29, 72, 0.35)); color: #fb7185; border-color: rgba(244, 63, 94, 0.4);">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                        <line x1="12" y1="9" x2="12" y2="13"/>
-                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+            <button type="button" class="menu-card dashboards-menu-card" id="btnLocoNetFaults"
+                onclick="openLocoNetFaults()">
+                <div class="menu-card-icon"
+                    style="background: linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(225, 29, 72, 0.35)); color: #fb7185; border-color: rgba(244, 63, 94, 0.4);">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path
+                            d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        <line x1="12" y1="9" x2="12" y2="13" />
+                        <line x1="12" y1="17" x2="12.01" y2="17" />
                     </svg>
                 </div>
                 <div class="menu-card-content">
@@ -325,12 +351,13 @@
             <!-- 6. Manuals -->
             <button type="button" class="menu-card manuals-menu-card" onclick="openManualsScreen()">
                 <div class="menu-card-icon icon-manuals">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-                        <line x1="8" y1="7" x2="16" y2="7"/>
-                        <line x1="8" y1="11" x2="16" y2="11"/>
-                        <line x1="8" y1="15" x2="12" y2="15"/>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                        <line x1="8" y1="7" x2="16" y2="7" />
+                        <line x1="8" y1="11" x2="16" y2="11" />
+                        <line x1="8" y1="15" x2="12" y2="15" />
                     </svg>
                 </div>
                 <div class="menu-card-content">
@@ -343,9 +370,12 @@
             <!-- 4. Settings -->
             <button type="button" class="menu-card settings-menu-card" onclick="openSettingsPrompt()">
                 <div class="menu-card-icon icon-settings">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
                         <circle cx="12" cy="12" r="3"></circle>
-                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        <path
+                            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                        </path>
                     </svg>
                 </div>
                 <div class="menu-card-content">
@@ -357,8 +387,265 @@
         </main>
         <div
             style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
-            v 6.4
+            v 6.5
         </div>
+    </div>
+
+    <!-- AMC Menu Screen (Password 1111) -->
+    <div class="container screen" id="amcMenuScreen" style="display: none;">
+        <header class="menu-header">
+            <div class="menu-header-spacer"></div>
+            <h1 class="menu-app-title">AMC Menu</h1>
+            <button type="button" class="menu-logout-btn" onclick="logoutFromApp()" title="Logout">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span>Logout</span>
+            </button>
+            <p style="grid-column: 1 / -1; margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--text-muted);">Select
+                AMC Partner to Log or View Defects</p>
+        </header>
+        <main class="menu-grid">
+            <button type="button" class="menu-card" onclick="openAmcEntry('MEDHA')">
+                <div class="menu-card-icon" style="background: rgba(56, 189, 248, 0.18);">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path
+                            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                    </svg>
+                </div>
+                <div class="menu-card-content">
+                    <span class="menu-card-title">MEDHA</span>
+                    <span class="menu-card-subtitle">Log & inspect MEDHA AMC defects</span>
+                </div>
+                <div class="menu-card-arrow">›</div>
+            </button>
+
+            <button type="button" class="menu-card" onclick="openAmcEntry('KB')">
+                <div class="menu-card-icon" style="background: rgba(245, 158, 11, 0.18);">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3" />
+                        <path
+                            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                    </svg>
+                </div>
+                <div class="menu-card-content">
+                    <span class="menu-card-title">KB</span>
+                    <span class="menu-card-subtitle">Log & inspect KB AMC defects</span>
+                </div>
+                <div class="menu-card-arrow">›</div>
+            </button>
+
+            <button type="button" class="menu-card" onclick="openAmcEntry('AMIT')">
+                <div class="menu-card-icon" style="background: rgba(16, 185, 129, 0.18);">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M9 11l3 3L22 4" />
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                    </svg>
+                </div>
+                <div class="menu-card-content">
+                    <span class="menu-card-title">AMIT</span>
+                    <span class="menu-card-subtitle">Log & inspect AMIT AMC defects</span>
+                </div>
+                <div class="menu-card-arrow">›</div>
+            </button>
+
+            <button type="button" class="menu-card settings-menu-card" onclick="openAmcSettings()">
+                <div class="menu-card-icon icon-settings">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path
+                            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                        </path>
+                    </svg>
+                </div>
+                <div class="menu-card-content">
+                    <span class="menu-card-title">Settings</span>
+                    <span class="menu-card-subtitle">Manage Main Categories for each AMC</span>
+                </div>
+                <div class="menu-card-arrow">›</div>
+            </button>
+        </main>
+        <div style="text-align: center; margin-top: 1.5rem;">
+            <button type="button" class="back-btn" onclick="logoutFromApp()" style="margin-bottom: 0;">🔒 Lock / Switch
+                Password</button>
+        </div>
+        <div
+            style="text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
+            v 6.5 &bull; AMC Mode
+        </div>
+    </div>
+
+    <!-- AMC Entry & Defect Screen -->
+    <div class="container screen" id="amcEntryScreen" style="display: none;">
+        <header class="arrival-header">
+            <button type="button" class="back-btn arrival-back-btn" onclick="backToMenu()">← Back</button>
+            <h1 class="arrival-title" id="amcEntryScreenTitle" style="color: #38bdf8;">AMC Entry</h1>
+            <div style="width: 50px;"></div>
+        </header>
+
+        <main>
+            <form id="amcForm" onsubmit="event.preventDefault();">
+                <section class="metadata-section">
+                    <h2>Basic Details</h2>
+
+                    <div class="maint-form-grid">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="amcDateInput">Date</label>
+                            <input type="text" id="amcDateInput" placeholder="DD-MM-YYYY" required>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="amcRakeSelect">Rake No</label>
+                            <select id="amcRakeSelect" required onchange="handleAmcContextChange()">
+                                <option value="">-- Select Rake --</option>
+                                <option value="IC2021">Rake 21 (IC2021)</option>
+                                <option value="IC2015">Rake 15 (IC2015)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="maint-form-grid" style="margin-top: 0.5rem; margin-bottom: 0.75rem;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="amcSseInput">SSE Name</label>
+                            <input type="text" id="amcSseInput" placeholder="Enter SSE Name" required>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="amcStaffInput">Staff Name</label>
+                            <input type="text" id="amcStaffInput" placeholder="Enter Staff Name" required>
+                        </div>
+                    </div>
+
+                    <button type="button" id="amcLoadBtn" class="load-btn" onclick="loadAmcData()">
+                        <span>🔍 Load Details</span>
+                        <div class="spinner hidden" style="width: 1.1rem; height: 1.1rem; border-width: 2px;"></div>
+                    </button>
+                    <div id="amcLoadStatus" class="load-status"></div>
+                </section>
+
+                <!-- AMC Defects & Save Section -->
+                <div id="amcDefectsWrapper" style="display: none;">
+                    <section class="metadata-section" style="margin-top: 1.25rem;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+                            <div>
+                                <h2 style="margin: 0; font-size: 1.05rem; color: var(--text-main);">AMC Defects</h2>
+                                <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Add one or
+                                    more defects, then click Save</p>
+                            </div>
+                            <span id="amcDefectsCountBadge" class="section-count-badge">0 defects</span>
+                        </div>
+
+                        <div id="amcDefectsContainer" class="defects-list-container">
+                            <!-- JS injects AMC defect cards here -->
+                        </div>
+
+                        <button type="button" id="amcAddDefectBtn" class="add-btn" onclick="openAddAmcDefectModal()"
+                            style="margin-top: 0.5rem;">
+                            <span>➕ Add Defect</span>
+                        </button>
+                    </section>
+
+                    <div style="margin-top: 1.15rem;">
+                        <button type="button" id="amcSaveBtn" class="submit-btn" onclick="saveAmcData()">
+                            <span>💾 Save All Details to Sheet</span>
+                            <div class="spinner hidden"></div>
+                        </button>
+                        <div id="amcSaveStatus" style="font-size: 0.85rem; margin-top: 0.55rem; text-align: center;">
+                        </div>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 1.5rem; padding-bottom: 1rem;">
+                    <button type="button" class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to
+                        AMC Menu</button>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <!-- AMC Settings Screen -->
+    <div class="container screen" id="amcSettingsScreen" style="display: none;">
+        <header class="arrival-header">
+            <button type="button" class="back-btn arrival-back-btn" onclick="backToMenu()">← Back</button>
+            <h1 class="arrival-title" style="color: #fbbf24;">AMC Settings</h1>
+            <div style="width: 50px;"></div>
+        </header>
+
+        <main class="settings-main">
+            <section class="settings-card" style="margin-bottom: 1rem;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="amcSettingsVendorSelect"
+                        style="display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.45rem; font-weight: 600;">Select
+                        AMC Name</label>
+                    <select id="amcSettingsVendorSelect" class="settings-input" style="width: 100%;"
+                        onchange="handleAmcSettingsVendorChange()">
+                        <option value="">-- Select AMC Name --</option>
+                        <option value="MEDHA">MEDHA</option>
+                        <option value="KB">KB</option>
+                        <option value="AMIT">AMIT</option>
+                    </select>
+                </div>
+                <div id="amcSettingsLoadStatus" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem;">
+                    Select an AMC Name to view or edit its Main Category dropdown options.
+                </div>
+            </section>
+
+            <section id="amcSettingsCategoriesSection" class="settings-card" style="display: none;">
+                <div class="settings-card-header">
+                    <div>
+                        <h2 id="amcSettingsCategoryTitle" class="settings-category-title">Main Categories</h2>
+                        <span id="amcSettingsCategorySubtitle" class="settings-category-subtitle">Dropdown options stored
+                            in "AMC Categories" sheet</span>
+                    </div>
+                    <span id="amcSettingsCountBadge" class="category-count-badge">0 items</span>
+                </div>
+
+                <div class="settings-add-box">
+                    <input type="text" id="amcSettingsNewCatInput" class="settings-input"
+                        placeholder="Add new Main Category..." maxlength="90"
+                        onkeydown="if(event.key === 'Enter'){ event.preventDefault(); addAmcSettingsCategory(); }">
+                    <button type="button" id="amcSettingsAddBtn" class="settings-add-btn"
+                        onclick="addAmcSettingsCategory()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        <span>Add</span>
+                    </button>
+                </div>
+
+                <div id="amcSettingsCategoriesList" class="settings-items-list">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <div class="settings-actions" style="margin-top: 1.15rem;">
+                    <button type="button" id="amcSettingsSaveBtn" class="settings-save-btn"
+                        onclick="saveAmcSettingsCategories()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                        </svg>
+                        <span>Save Main Categories to Sheet</span>
+                        <div class="spinner hidden"></div>
+                    </button>
+                    <div id="amcSettingsSaveStatus" class="settings-save-status"></div>
+                </div>
+            </section>
+
+            <div style="text-align: center; margin-top: 1.5rem; padding-bottom: 1rem;">
+                <button type="button" class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to AMC
+                    Menu</button>
+            </div>
+        </main>
     </div>
 
     <!-- Data Entry Screen -->
@@ -414,15 +701,21 @@
                         temperatures.</p>
 
                     <!-- Temperature Thresholds Legend -->
-                    <div class="temp-legend-bar" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; margin-bottom: 1.25rem; padding: 0.65rem 0.85rem; border-radius: 0.5rem; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.78rem;">
-                        <span style="font-weight: 600; color: var(--text-muted); margin-right: 0.25rem;">Thresholds:</span>
-                        <span style="padding: 0.2rem 0.5rem; border-radius: 4px; background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; font-weight: 500;">
+                    <div class="temp-legend-bar"
+                        style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; margin-bottom: 1.25rem; padding: 0.65rem 0.85rem; border-radius: 0.5rem; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.78rem;">
+                        <span
+                            style="font-weight: 600; color: var(--text-muted); margin-right: 0.25rem;">Thresholds:</span>
+                        <span
+                            style="padding: 0.2rem 0.5rem; border-radius: 4px; background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; font-weight: 500;">
                             🔴 Red: &gt; 80°C | &gt; 50°C with Diff &gt; 20°C (Coach should be withdrawn from service)
                         </span>
-                        <span style="padding: 0.2rem 0.5rem; border-radius: 4px; background: rgba(249, 115, 22, 0.2); color: #fdba74; border: 1px solid #f97316; font-weight: 500;">
-                            🟠 Orange: &gt; 65°C with Diff ≤ 20°C | &lt; 50°C with Diff &gt; 20°C (Check temperature at next halting station)
+                        <span
+                            style="padding: 0.2rem 0.5rem; border-radius: 4px; background: rgba(249, 115, 22, 0.2); color: #fdba74; border: 1px solid #f97316; font-weight: 500;">
+                            🟠 Orange: &gt; 65°C with Diff ≤ 20°C | &lt; 50°C with Diff &gt; 20°C (Check temperature at
+                            next halting station)
                         </span>
-                        <span style="padding: 0.2rem 0.5rem; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid #10b981; font-weight: 500;">
+                        <span
+                            style="padding: 0.2rem 0.5rem; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid #10b981; font-weight: 500;">
                             🟢 Normal: ≤ 65°C with Diff ≤ 20°C
                         </span>
                     </div>
@@ -437,7 +730,8 @@
                         <span>💾 Save Records</span>
                         <div class="spinner hidden"></div>
                     </button>
-                    <button type="button" id="tempGeneratePdfBtn" class="generate-pdf-btn" onclick="generateTemperaturePdf()" style="margin-top: 0;">
+                    <button type="button" id="tempGeneratePdfBtn" class="generate-pdf-btn"
+                        onclick="generateTemperaturePdf()" style="margin-top: 0;">
                         <span>📄 Generate PDF & Share</span>
                     </button>
                 </div>
@@ -514,86 +808,92 @@
                     </div>
                 </section>
 
-                    <!-- Sections 1, 2, 3 & Submit Button: Hidden by default until "Load Report" is clicked -->
-                    <div id="arrivalSectionsWrapper" style="display: none;">
-                        <!-- Section 1: Defects -->
-                        <section class="metadata-section collapsible-section" id="sectionDefects">
-                            <div class="collapsible-header" onclick="toggleSectionCollapse('defectsContent', 'defectsChevron')">
-                                <h2 class="collapsible-title">Section 1: Defects</h2>
-                                <div class="collapsible-meta">
-                                    <span id="defectsCountBadge" class="section-count-badge">0 entries</span>
-                                    <span id="defectsChevron" class="section-chevron">▼</span>
-                                </div>
+                <!-- Sections 1, 2, 3 & Submit Button: Hidden by default until "Load Report" is clicked -->
+                <div id="arrivalSectionsWrapper" style="display: none;">
+                    <!-- Section 1: Defects -->
+                    <section class="metadata-section collapsible-section" id="sectionDefects">
+                        <div class="collapsible-header"
+                            onclick="toggleSectionCollapse('defectsContent', 'defectsChevron')">
+                            <h2 class="collapsible-title">Section 1: Defects</h2>
+                            <div class="collapsible-meta">
+                                <span id="defectsCountBadge" class="section-count-badge">0 entries</span>
+                                <span id="defectsChevron" class="section-chevron">▼</span>
+                            </div>
+                        </div>
+
+                        <div id="defectsContent" class="collapsible-body" style="display: none;">
+                            <div id="defectsContainer" class="dynamic-container">
+                                <!-- JS injects defect rows here -->
                             </div>
 
-                            <div id="defectsContent" class="collapsible-body" style="display: none;">
-                                <div id="defectsContainer" class="dynamic-container">
-                                    <!-- JS injects defect rows here -->
-                                </div>
+                            <button type="button" id="addDefectBtn" class="add-btn" onclick="openAddDefectModal()">
+                                <span>➕ Add Defect</span>
+                            </button>
+                        </div>
+                    </section>
 
-                                <button type="button" id="addDefectBtn" class="add-btn" onclick="openAddDefectModal()">
-                                    <span>➕ Add Defect</span>
-                                </button>
+                    <!-- Section 2: Rail Madad Complaints -->
+                    <section class="metadata-section collapsible-section" id="sectionRailMadad">
+                        <div class="collapsible-header"
+                            onclick="toggleSectionCollapse('railMadadContent', 'railMadadChevron')">
+                            <h2 class="collapsible-title">Section 2: Rail Madad Complaints</h2>
+                            <div class="collapsible-meta">
+                                <span id="railMadadCountBadge" class="section-count-badge">0 entries</span>
+                                <span id="railMadadChevron" class="section-chevron">▼</span>
                             </div>
-                        </section>
+                        </div>
 
-                        <!-- Section 2: Rail Madad Complaints -->
-                        <section class="metadata-section collapsible-section" id="sectionRailMadad">
-                            <div class="collapsible-header" onclick="toggleSectionCollapse('railMadadContent', 'railMadadChevron')">
-                                <h2 class="collapsible-title">Section 2: Rail Madad Complaints</h2>
-                                <div class="collapsible-meta">
-                                    <span id="railMadadCountBadge" class="section-count-badge">0 entries</span>
-                                    <span id="railMadadChevron" class="section-chevron">▼</span>
-                                </div>
-                            </div>
-
-                            <div id="railMadadContent" class="collapsible-body" style="display: none;">
-                                <div id="railMadadContainer" class="dynamic-container">
-                                    <!-- JS injects Rail Madad complaint cards here -->
-                                </div>
-
-                                <button type="button" id="addRailMadadBtn" class="add-btn" onclick="openAddRailMadadModal()">
-                                    <span>➕ Add Rail Madad Complaint</span>
-                                </button>
-                            </div>
-                        </section>
-
-                        <!-- Section 3: Detentions -->
-                        <section class="metadata-section collapsible-section" id="sectionDetentions">
-                            <div class="collapsible-header" onclick="toggleSectionCollapse('detentionsContent', 'detentionsChevron')">
-                                <h2 class="collapsible-title">Section 3: Detentions</h2>
-                                <div class="collapsible-meta">
-                                    <span id="detentionsCountBadge" class="section-count-badge">0 entries</span>
-                                    <span id="detentionsChevron" class="section-chevron">▼</span>
-                                </div>
+                        <div id="railMadadContent" class="collapsible-body" style="display: none;">
+                            <div id="railMadadContainer" class="dynamic-container">
+                                <!-- JS injects Rail Madad complaint cards here -->
                             </div>
 
-                            <div id="detentionsContent" class="collapsible-body" style="display: none;">
-                                <div id="detentionsContainer" class="dynamic-container">
-                                    <!-- JS injects detention cards here -->
-                                </div>
+                            <button type="button" id="addRailMadadBtn" class="add-btn"
+                                onclick="openAddRailMadadModal()">
+                                <span>➕ Add Rail Madad Complaint</span>
+                            </button>
+                        </div>
+                    </section>
 
-                                <button type="button" id="addDetentionBtn" class="add-btn" onclick="openAddDetentionModal()">
-                                    <span>➕ Add Detention</span>
-                                </button>
+                    <!-- Section 3: Detentions -->
+                    <section class="metadata-section collapsible-section" id="sectionDetentions">
+                        <div class="collapsible-header"
+                            onclick="toggleSectionCollapse('detentionsContent', 'detentionsChevron')">
+                            <h2 class="collapsible-title">Section 3: Detentions</h2>
+                            <div class="collapsible-meta">
+                                <span id="detentionsCountBadge" class="section-count-badge">0 entries</span>
+                                <span id="detentionsChevron" class="section-chevron">▼</span>
                             </div>
-                        </section>
+                        </div>
+
+                        <div id="detentionsContent" class="collapsible-body" style="display: none;">
+                            <div id="detentionsContainer" class="dynamic-container">
+                                <!-- JS injects detention cards here -->
+                            </div>
+
+                            <button type="button" id="addDetentionBtn" class="add-btn"
+                                onclick="openAddDetentionModal()">
+                                <span>➕ Add Detention</span>
+                            </button>
+                        </div>
+                    </section>
 
                     <button type="submit" id="arrivalSubmitBtn" style="margin-top: 1rem;">
                         <span>💾 Save Arrival Report (Sync to 3 Sheets)</span>
                         <div class="spinner hidden"></div>
                     </button>
 
-                    <button type="button" id="arrivalGeneratePdfBtn" class="generate-pdf-btn" onclick="generateArrivalReportPdf()">
+                    <button type="button" id="arrivalGeneratePdfBtn" class="generate-pdf-btn"
+                        onclick="generateArrivalReportPdf()">
                         <span>📄 Generate PDF & Share</span>
                     </button>
-    </div>
-    </form>
+                </div>
+            </form>
 
-    <div style="text-align: center; margin-top: 2rem;">
-        <button class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to Menu</button>
-    </div>
-    </main>
+            <div style="text-align: center; margin-top: 2rem;">
+                <button class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to Menu</button>
+            </div>
+        </main>
     </div>
 
     <!-- Maintenance Remarks Screen -->
@@ -644,7 +944,8 @@
 
                         <div class="form-group" style="margin-bottom: 0;">
                             <label for="maintSseInput">SSE Name</label>
-                            <input type="text" id="maintSseInput" name="SSE Name" placeholder="SSE Incharge Name" required>
+                            <input type="text" id="maintSseInput" name="SSE Name" placeholder="SSE Incharge Name"
+                                required>
                         </div>
                     </div>
 
@@ -664,10 +965,13 @@
                 <div id="maintEntriesWrapper" style="display: none;">
                     <!-- Section 1: Add New Defect -->
                     <section class="metadata-section" style="margin-top: 1.25rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
                             <div>
-                                <h2 style="margin: 0; font-size: 1.05rem; color: var(--text-main);">1. Add New Defect</h2>
-                                <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Enter new defect remarks and set attention status</p>
+                                <h2 style="margin: 0; font-size: 1.05rem; color: var(--text-main);">1. Add New Defect
+                                </h2>
+                                <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Enter new
+                                    defect remarks and set attention status</p>
                             </div>
                             <span id="maintCountBadge" class="section-count-badge">0 entries</span>
                         </div>
@@ -676,19 +980,25 @@
                             <!-- Populated dynamically -->
                         </div>
 
-                        <button type="button" class="btn btn-secondary add-entry-btn" id="addMaintRemarkBtn" onclick="openAddMaintRemarkModal()" style="margin-top: 0.75rem;">
+                        <button type="button" class="btn btn-secondary add-entry-btn" id="addMaintRemarkBtn"
+                            onclick="openAddMaintRemarkModal()" style="margin-top: 0.75rem;">
                             + Add New Defect
                         </button>
                     </section>
 
                     <!-- Section 2: Pending Defects from Previous Dates -->
                     <section class="metadata-section" id="maintPendingSection" style="margin-top: 1.25rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
                             <div>
-                                <h2 style="margin: 0; font-size: 1.05rem; color: #fbbf24;">2. Pending Defects (Previous Dates)</h2>
-                                <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Defects marked pending for this rake on earlier dates</p>
+                                <h2 style="margin: 0; font-size: 1.05rem; color: #fbbf24;">2. Pending Defects (Previous
+                                    Dates)</h2>
+                                <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Defects
+                                    marked pending for this rake on earlier dates</p>
                             </div>
-                            <span id="maintPendingCountBadge" class="section-count-badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);">0 pending</span>
+                            <span id="maintPendingCountBadge" class="section-count-badge"
+                                style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);">0
+                                pending</span>
                         </div>
 
                         <div id="maintPendingContainer" class="defects-list-container">
@@ -701,15 +1011,18 @@
                             <span>💾 Save Maintenance Remarks</span>
                             <div class="spinner hidden"></div>
                         </button>
-                        <button type="button" id="maintGeneratePdfBtn" class="generate-pdf-btn" onclick="generateMaintenanceRemarksPdf()">
+                        <button type="button" id="maintGeneratePdfBtn" class="generate-pdf-btn"
+                            onclick="generateMaintenanceRemarksPdf()">
                             <span>📄 Generate PDF & Share</span>
                         </button>
-                        <div id="maintSaveStatus" style="text-align: center; font-size: 0.88rem; font-weight: 500;"></div>
+                        <div id="maintSaveStatus" style="text-align: center; font-size: 0.88rem; font-weight: 500;">
+                        </div>
                     </div>
                 </div>
 
                 <div style="text-align: center; margin-top: 1.5rem; padding-bottom: 1rem;">
-                    <button type="button" class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to Menu</button>
+                    <button type="button" class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to
+                        Menu</button>
                 </div>
             </form>
         </main>
@@ -757,7 +1070,8 @@
                     </div>
 
                     <div style="margin-top: 1rem;">
-                        <button type="button" class="btn btn-primary" id="rmReportLoadBtn" onclick="loadRailMadadReportComplaints()" style="width: 100%;">
+                        <button type="button" class="btn btn-primary" id="rmReportLoadBtn"
+                            onclick="loadRailMadadReportComplaints()" style="width: 100%;">
                             <span>🔍 Load Rail Madad Complaints</span>
                             <div class="spinner hidden"></div>
                         </button>
@@ -769,16 +1083,20 @@
                 <div id="rmReportContentWrapper" style="display: none; margin-top: 1.25rem;">
                     <!-- Stage 1 View: Loaded Complaints Summary -->
                     <section class="metadata-section" id="rmReportSummarySection">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
                             <div>
-                                <h2 style="margin: 0; font-size: 1.05rem; color: var(--text-main);">Complaints Reported by Escorting Staff</h2>
-                                <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Complaints retrieved from Google Sheets for this date</p>
+                                <h2 style="margin: 0; font-size: 1.05rem; color: var(--text-main);">Complaints Reported
+                                    by Escorting Staff</h2>
+                                <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Complaints
+                                    retrieved from Google Sheets for this date</p>
                             </div>
                             <span id="rmReportCountBadge" class="section-count-badge">0 complaints</span>
                         </div>
 
                         <!-- Loaded Escorting Staff Result Banner -->
-                        <div id="rmReportStaffResultBadge" style="display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; padding: 0.65rem 0.95rem; margin-bottom: 0.85rem; border-radius: 0.5rem; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); font-size: 0.88rem;">
+                        <div id="rmReportStaffResultBadge"
+                            style="display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; padding: 0.65rem 0.95rem; margin-bottom: 0.85rem; border-radius: 0.5rem; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); font-size: 0.88rem;">
                             <span style="color: #38bdf8; font-weight: 600;">👤 Escorting Staff Name:</span>
                             <span id="rmReportStaffResultName" style="color: #ffffff; font-weight: 700;">-</span>
                         </div>
@@ -787,10 +1105,14 @@
                             <!-- Injected dynamically -->
                         </div>
 
-                        <div id="rmSummaryCacheNotice" style="display: none; margin-top: 0.75rem; padding: 0.6rem 0.85rem; border-radius: 0.5rem; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.82rem; color: #38bdf8;"></div>
+                        <div id="rmSummaryCacheNotice"
+                            style="display: none; margin-top: 0.75rem; padding: 0.6rem 0.85rem; border-radius: 0.5rem; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.82rem; color: #38bdf8;">
+                        </div>
 
                         <div style="margin-top: 1rem;">
-                            <button type="button" class="btn btn-success" id="btnPrepareRmReport" onclick="openRmReportEditor()" style="width: 100%; padding: 0.85rem; font-size: 0.98rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: linear-gradient(135deg, #059669 0%, #10b981 100%);">
+                            <button type="button" class="btn btn-success" id="btnPrepareRmReport"
+                                onclick="openRmReportEditor()"
+                                style="width: 100%; padding: 0.85rem; font-size: 0.98rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: linear-gradient(135deg, #059669 0%, #10b981 100%);">
                                 <span>📝 Generate Feedback Report</span>
                             </button>
                         </div>
@@ -799,23 +1121,34 @@
                     <!-- Stage 2 View: Interactive Feedback Report Cards (Pitline Attention & Images) -->
                     <div id="rmReportEditorSection" style="display: none; margin-top: 1.25rem;">
                         <section class="metadata-section">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+                            <div
+                                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
                                 <div>
-                                    <h2 style="margin: 0; font-size: 1.05rem; color: #fbbf24;">Feedback & Pitline Attention</h2>
-                                    <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Edit complaint details, enter pitline rectification, and attach photos</p>
+                                    <h2 style="margin: 0; font-size: 1.05rem; color: #fbbf24;">Feedback & Pitline
+                                        Attention</h2>
+                                    <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Edit
+                                        complaint details, enter pitline rectification, and attach photos</p>
                                 </div>
                             </div>
 
                             <!-- Editable Name of the SSE for Report -->
-                            <div style="background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 0.6rem; padding: 0.85rem 1rem; margin-bottom: 1rem;">
-                                <label for="rmEditorSupervisorInput" style="display: block; font-size: 0.84rem; font-weight: 600; color: #fbbf24; margin-bottom: 0.35rem;">
+                            <div
+                                style="background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 0.6rem; padding: 0.85rem 1rem; margin-bottom: 1rem;">
+                                <label for="rmEditorSupervisorInput"
+                                    style="display: block; font-size: 0.84rem; font-weight: 600; color: #fbbf24; margin-bottom: 0.35rem;">
                                     👤 Name of the SSE <span style="color: #ef4444;">*</span>
                                 </label>
-                                <input type="text" id="rmEditorSupervisorInput" class="rm-edit-input" placeholder="Enter Name of the SSE" oninput="if(typeof saveRmPhotosToLocalCache === 'function') saveRmPhotosToLocalCache();">
-                                <span style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.3rem; display: block;">Enter the Name of the SSE here to appear in the PDF report header.</span>
-                                <div id="rmEditorStaffInfoBox" style="display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed rgba(255, 255, 255, 0.1); font-size: 0.82rem;">
+                                <input type="text" id="rmEditorSupervisorInput" class="rm-edit-input"
+                                    placeholder="Enter Name of the SSE"
+                                    oninput="if(typeof saveRmPhotosToLocalCache === 'function') saveRmPhotosToLocalCache();">
+                                <span
+                                    style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.3rem; display: block;">Enter
+                                    the Name of the SSE here to appear in the PDF report header.</span>
+                                <div id="rmEditorStaffInfoBox"
+                                    style="display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed rgba(255, 255, 255, 0.1); font-size: 0.82rem;">
                                     <span style="color: var(--text-muted);">👤 Escorting Staff (from Sheet):</span>
-                                    <span id="rmEditorStaffNameDisplay" style="color: #38bdf8; font-weight: 600;">-</span>
+                                    <span id="rmEditorStaffNameDisplay"
+                                        style="color: #38bdf8; font-weight: 600;">-</span>
                                 </div>
                             </div>
 
@@ -823,26 +1156,38 @@
                                 <!-- Detailed cards injected dynamically -->
                             </div>
 
-                            <button type="button" class="btn btn-secondary add-entry-btn" onclick="addManualRmFeedbackCard()" style="margin-top: 0.75rem;">
+                            <button type="button" class="btn btn-secondary add-entry-btn"
+                                onclick="addManualRmFeedbackCard()" style="margin-top: 0.75rem;">
                                 + Add Another Complaint
                             </button>
 
                             <!-- Local Device Photo Cache Management Bar -->
-                            <div id="rmPhotoCacheBar" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 0.6rem; padding: 0.75rem 1rem; margin-top: 1.25rem;">
-                                <div style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: #cbd5e1;">
+                            <div id="rmPhotoCacheBar"
+                                style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 0.6rem; padding: 0.75rem 1rem; margin-top: 1.25rem;">
+                                <div
+                                    style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: #cbd5e1;">
                                     <span style="font-size: 1.2rem;">💾</span>
                                     <div>
-                                        <div style="font-weight: 600; color: #38bdf8; display: flex; align-items: center; gap: 0.4rem;">
+                                        <div
+                                            style="font-weight: 600; color: #38bdf8; display: flex; align-items: center; gap: 0.4rem;">
                                             <span>Device Image Cache</span>
-                                            <span style="font-size: 0.7rem; padding: 0.12rem 0.45rem; border-radius: 10px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);">Auto-Saved</span>
+                                            <span
+                                                style="font-size: 0.7rem; padding: 0.12rem 0.45rem; border-radius: 10px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);">Auto-Saved</span>
                                         </div>
-                                        <div id="rmCacheStatusText" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.15rem;">0 cached photo(s) on this device</div>
+                                        <div id="rmCacheStatusText"
+                                            style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.15rem;">0
+                                            cached photo(s) on this device</div>
                                     </div>
                                 </div>
-                                <button type="button" class="btn btn-secondary" onclick="promptClearRmPhotoCache()" style="padding: 0.45rem 0.85rem; font-size: 0.78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; color: #f87171; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.12); cursor: pointer; border-radius: 0.4rem;" title="Clear local image cache to free memory">
-                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <button type="button" class="btn btn-secondary" onclick="promptClearRmPhotoCache()"
+                                    style="padding: 0.45rem 0.85rem; font-size: 0.78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; color: #f87171; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.12); cursor: pointer; border-radius: 0.4rem;"
+                                    title="Clear local image cache to free memory">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <polyline points="3 6 5 6 21 6"></polyline>
-                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                        <path
+                                            d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+                                        </path>
                                         <line x1="10" y1="11" x2="10" y2="17"></line>
                                         <line x1="14" y1="11" x2="14" y2="17"></line>
                                     </svg>
@@ -852,11 +1197,13 @@
                         </section>
 
                         <div style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem;">
-                            <button type="button" id="rmSaveDetailsBtn" class="rm-save-btn" onclick="saveRailMadadFeedbackDetails()">
+                            <button type="button" id="rmSaveDetailsBtn" class="rm-save-btn"
+                                onclick="saveRailMadadFeedbackDetails()">
                                 <span>💾 Save Details to Sheet</span>
                                 <div class="spinner hidden"></div>
                             </button>
-                            <button type="button" id="rmGeneratePdfBtn" class="generate-pdf-btn" onclick="generateRailMadadFeedbackPdf()">
+                            <button type="button" id="rmGeneratePdfBtn" class="generate-pdf-btn"
+                                onclick="generateRailMadadFeedbackPdf()">
                                 <span>📄 Generate PDF & Share</span>
                             </button>
                         </div>
@@ -864,7 +1211,8 @@
                 </div>
 
                 <div style="text-align: center; margin-top: 1.5rem; padding-bottom: 1rem;">
-                    <button type="button" class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to Menu</button>
+                    <button type="button" class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to
+                        Menu</button>
                 </div>
             </form>
         </main>
@@ -900,23 +1248,33 @@
                 </div>
 
                 <!-- Optional Fault Web App URL configuration (if not hardcoded in app.js) -->
-                <div id="lnWebAppConfigBox" style="margin-top: 0.75rem; padding: 0.65rem 0.8rem; border-radius: 0.5rem; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.25);">
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
-                        <label for="lnWebAppUrlInput" style="font-size: 0.78rem; font-weight: 600; color: #38bdf8; margin: 0;">⚙️ VB fault code Web App URL</label>
-                        <span id="lnUrlSavedBadge" style="font-size: 0.72rem; color: var(--text-muted);">Paste deployed FAULT_appscript URL</span>
+                <div id="lnWebAppConfigBox"
+                    style="margin-top: 0.75rem; padding: 0.65rem 0.8rem; border-radius: 0.5rem; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.25);">
+                    <div
+                        style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                        <label for="lnWebAppUrlInput"
+                            style="font-size: 0.78rem; font-weight: 600; color: #38bdf8; margin: 0;">⚙️ VB fault code
+                            Web App URL</label>
+                        <span id="lnUrlSavedBadge" style="font-size: 0.72rem; color: var(--text-muted);">Paste deployed
+                            FAULT_appscript URL</span>
                     </div>
                     <div style="display: flex; gap: 0.45rem; margin-top: 0.35rem;">
-                        <input type="text" id="lnWebAppUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="flex: 1; font-size: 0.78rem; padding: 0.4rem 0.6rem;">
-                        <button type="button" class="btn btn-secondary" onclick="saveFaultWebAppUrl()" style="padding: 0.4rem 0.75rem; font-size: 0.78rem;">Save URL</button>
+                        <input type="text" id="lnWebAppUrlInput"
+                            placeholder="https://script.google.com/macros/s/.../exec"
+                            style="flex: 1; font-size: 0.78rem; padding: 0.4rem 0.6rem;">
+                        <button type="button" class="btn btn-secondary" onclick="saveFaultWebAppUrl()"
+                            style="padding: 0.4rem 0.75rem; font-size: 0.78rem;">Save URL</button>
                     </div>
                 </div>
 
                 <div style="display: flex; gap: 0.6rem; margin-top: 0.85rem; flex-wrap: wrap;">
-                    <button type="button" class="btn btn-primary" id="lnLoadBtn" onclick="loadLocoNetFaults(false)" style="flex: 2; min-width: 190px; background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);">
+                    <button type="button" class="btn btn-primary" id="lnLoadBtn" onclick="loadLocoNetFaults(false)"
+                        style="flex: 2; min-width: 190px; background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);">
                         <span>🔍 Load Faults from Google Sheet</span>
                         <div class="spinner hidden"></div>
                     </button>
-                    <button type="button" class="btn btn-secondary" id="lnSyncNowBtn" onclick="syncLocoNetFaultsNow()" style="flex: 1; min-width: 150px; font-size: 0.84rem;">
+                    <button type="button" class="btn btn-secondary" id="lnSyncNowBtn" onclick="syncLocoNetFaultsNow()"
+                        style="flex: 1; min-width: 150px; font-size: 0.84rem;">
                         <span>🔄 Sync from LocoNet</span>
                         <div class="spinner hidden"></div>
                     </button>
@@ -928,28 +1286,53 @@
             <div id="lnResultsWrapper" style="display: none; margin-top: 1.25rem;">
                 <!-- Meta & Module Summary Counters -->
                 <section class="metadata-section">
-                    <div id="lnMetaBanner" style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 0.75rem; line-height: 1.5;"></div>
+                    <div id="lnMetaBanner"
+                        style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 0.75rem; line-height: 1.5;"></div>
 
-                    <div id="lnStatsBar" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 0.75rem;"></div>
+                    <div id="lnStatsBar"
+                        style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 0.75rem;">
+                    </div>
 
                     <div id="lnModuleSummarySection" style="margin-bottom: 0.85rem;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">
-                            <span style="font-size: 0.8rem; font-weight: 600; color: #cbd5e1;">Module Fault Count (tap a module to list faults)</span>
-                            <button type="button" id="lnClearModuleBtn" class="ln-clear-module-btn" onclick="selectLnModuleFilter('ALL')" style="display: none;">✕ Clear Module</button>
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">
+                            <span style="font-size: 0.8rem; font-weight: 600; color: #cbd5e1;">Module Fault Count (tap a
+                                module to list faults)</span>
+                            <button type="button" id="lnClearModuleBtn" class="ln-clear-module-btn"
+                                onclick="selectLnModuleFilter('ALL')" style="display: none;">✕ Clear Module</button>
                         </div>
                         <div id="lnModuleSummaryGrid" class="ln-module-grid"></div>
                     </div>
 
                     <!-- Search Fault -->
                     <div class="form-group" style="margin-bottom: 0.85rem;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem;">
                             <label for="lnFaultSearchInput" style="margin: 0;">Search Fault</label>
-                            <span id="lnSearchResultCount" style="font-size: 0.78rem; font-weight: 700; color: #38bdf8;"></span>
+                            <span id="lnSearchResultCount"
+                                style="font-size: 0.78rem; font-weight: 700; color: #38bdf8;"></span>
                         </div>
                         <div style="display: flex; gap: 0.45rem; align-items: center;">
-                            <input type="text" id="lnFaultSearchInput" oninput="applyLocoNetFilters()" placeholder="Search fault code, description, coach, location..." style="flex: 1;">
-                            <button type="button" id="lnFaultSearchClearBtn" class="ln-search-clear-btn" onclick="clearLnFaultSearch()" style="display: none;">Clear</button>
+                            <input type="text" id="lnFaultSearchInput" oninput="applyLocoNetFilters()"
+                                placeholder="Search fault code, description, coach, location..." style="flex: 1;">
+                            <button type="button" id="lnFaultSearchClearBtn" class="ln-search-clear-btn"
+                                onclick="clearLnFaultSearch()" style="display: none;">Clear</button>
                         </div>
+                    </div>
+
+                    <!-- Selection & PDF Action Bar -->
+                    <div id="lnSelectionToolbar" class="ln-selection-toolbar">
+                        <div class="ln-sel-left">
+                            <span id="lnSelectedCountText" class="ln-sel-badge">0 selected</span>
+                            <button type="button" class="ln-sel-btn" onclick="selectAllVisibleLnFaults()">Select
+                                Visible</button>
+                            <button type="button" id="lnClearSelBtn" class="ln-sel-btn"
+                                onclick="clearSelectedLnFaults()" style="display: none;">Clear</button>
+                        </div>
+                        <button type="button" id="lnGeneratePdfBtn" class="ln-pdf-btn"
+                            onclick="generateSelectedLocoNetFaultsPdf()">
+                            📄 Generate PDF (0)
+                        </button>
                     </div>
 
                     <!-- Grouped Fault Summary List Container -->
@@ -958,7 +1341,8 @@
             </div>
 
             <div style="text-align: center; margin-top: 1.5rem; padding-bottom: 1rem;">
-                <button type="button" class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to Menu</button>
+                <button type="button" class="back-btn" onclick="backToMenu()" style="margin-bottom: 0;">← Back to
+                    Menu</button>
             </div>
         </main>
     </div>
@@ -997,25 +1381,32 @@
         <main class="settings-main">
             <!-- Category Tabs -->
             <div class="settings-tabs" role="tablist">
-                <button type="button" class="settings-tab-btn active" id="tab-mainCategories" onclick="switchSettingsTab('mainCategories')">
+                <button type="button" class="settings-tab-btn active" id="tab-mainCategories"
+                    onclick="switchSettingsTab('mainCategories')">
                     RM Main Category
                 </button>
-                <button type="button" class="settings-tab-btn" id="tab-subCategories" onclick="switchSettingsTab('subCategories')">
+                <button type="button" class="settings-tab-btn" id="tab-subCategories"
+                    onclick="switchSettingsTab('subCategories')">
                     Sub Category
                 </button>
-                <button type="button" class="settings-tab-btn" id="tab-defectCategories" onclick="switchSettingsTab('defectCategories')">
+                <button type="button" class="settings-tab-btn" id="tab-defectCategories"
+                    onclick="switchSettingsTab('defectCategories')">
                     Defect Category
                 </button>
-                <button type="button" class="settings-tab-btn" id="tab-detentionCategories" onclick="switchSettingsTab('detentionCategories')">
+                <button type="button" class="settings-tab-btn" id="tab-detentionCategories"
+                    onclick="switchSettingsTab('detentionCategories')">
                     Detention Category
                 </button>
-                <button type="button" class="settings-tab-btn" id="tab-maintenanceCategories" onclick="switchSettingsTab('maintenanceCategories')">
+                <button type="button" class="settings-tab-btn" id="tab-maintenanceCategories"
+                    onclick="switchSettingsTab('maintenanceCategories')">
                     Maintenance Categories
                 </button>
-                <button type="button" class="settings-tab-btn" id="tab-staffTokens" onclick="switchSettingsTab('staffTokens')">
+                <button type="button" class="settings-tab-btn" id="tab-staffTokens"
+                    onclick="switchSettingsTab('staffTokens')">
                     Staff Tokens
                 </button>
-                <button type="button" class="settings-tab-btn" id="tab-makeList" onclick="switchSettingsTab('makeList')">
+                <button type="button" class="settings-tab-btn" id="tab-makeList"
+                    onclick="switchSettingsTab('makeList')">
                     Make List
                 </button>
             </div>
@@ -1026,30 +1417,41 @@
                 <div id="standardCategoriesView">
                     <div class="settings-card-header">
                         <div>
-                            <h2 id="currentCategoryTitle" class="settings-category-title">RM complaint main category</h2>
-                            <span id="currentCategorySubtitle" class="settings-category-subtitle">Values stored in "drop down data" sheet (Column C)</span>
+                            <h2 id="currentCategoryTitle" class="settings-category-title">RM complaint main category
+                            </h2>
+                            <span id="currentCategorySubtitle" class="settings-category-subtitle">Values stored in "drop
+                                down data" sheet (Column C)</span>
                         </div>
                         <span id="categoryItemCount" class="category-count-badge">0 items</span>
                     </div>
 
                     <!-- Subcategory Parent Selector (only visible when Maintenance Categories tab is active) -->
-                    <div id="maintCategoryParentBox" style="display: none; margin-bottom: 1rem; padding: 0.85rem; background: rgba(30, 41, 59, 0.6); border-radius: 0.5rem; border: 1px solid var(--border);">
-                        <label for="maintSettingsMainSelect" style="display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem; font-weight: 600;">Defect Main Category</label>
+                    <div id="maintCategoryParentBox"
+                        style="display: none; margin-bottom: 1rem; padding: 0.85rem; background: rgba(30, 41, 59, 0.6); border-radius: 0.5rem; border: 1px solid var(--border);">
+                        <label for="maintSettingsMainSelect"
+                            style="display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem; font-weight: 600;">Defect
+                            Main Category</label>
                         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                            <select id="maintSettingsMainSelect" class="settings-input" style="flex: 1; min-width: 160px;" onchange="handleMaintSettingsMainCatChange()">
+                            <select id="maintSettingsMainSelect" class="settings-input"
+                                style="flex: 1; min-width: 160px;" onchange="handleMaintSettingsMainCatChange()">
                                 <option value="Interior">Interior</option>
                                 <option value="UG - Air">UG - Air</option>
                                 <option value="Propulsion">Propulsion</option>
                             </select>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="addNewMainCategoryPrompt()" style="white-space: nowrap; padding: 0.45rem 0.75rem; font-size: 0.82rem;">+ Add Main Category</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="addNewMainCategoryPrompt()"
+                                style="white-space: nowrap; padding: 0.45rem 0.75rem; font-size: 0.82rem;">+ Add Main
+                                Category</button>
                         </div>
                     </div>
 
                     <!-- Add Item Form -->
                     <div class="settings-add-box">
-                        <input type="text" id="newCategoryInput" class="settings-input" placeholder="Type new item name..." maxlength="90">
-                        <button type="button" id="addCategoryBtn" class="settings-add-btn" onclick="addCurrentCategoryItem()">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon">
+                        <input type="text" id="newCategoryInput" class="settings-input"
+                            placeholder="Type new item name..." maxlength="90">
+                        <button type="button" id="addCategoryBtn" class="settings-add-btn"
+                            onclick="addCurrentCategoryItem()">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                class="btn-icon">
                                 <line x1="12" y1="5" x2="12" y2="19"></line>
                                 <line x1="5" y1="12" x2="19" y2="12"></line>
                             </svg>
@@ -1068,19 +1470,27 @@
                     <div class="settings-card-header">
                         <div>
                             <h2 class="settings-category-title">Rake Assembly & Sub-Assembly Make List</h2>
-                            <span class="settings-category-subtitle">Define component makes for each Rake (stored in "Rake Make List" sheet)</span>
+                            <span class="settings-category-subtitle">Define component makes for each Rake (stored in
+                                "Rake Make List" sheet)</span>
                         </div>
                         <span id="makeListItemCount" class="category-count-badge">0 makes</span>
                     </div>
 
                     <!-- Rake Selector Box -->
-                    <div style="margin-top: 1rem; margin-bottom: 1rem; padding: 0.85rem; background: rgba(30, 41, 59, 0.6); border-radius: 0.5rem; border: 1px solid var(--border);">
-                        <label for="makeListRakeSelect" style="display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem; font-weight: 600;">Select Rake Number</label>
+                    <div
+                        style="margin-top: 1rem; margin-bottom: 1rem; padding: 0.85rem; background: rgba(30, 41, 59, 0.6); border-radius: 0.5rem; border: 1px solid var(--border);">
+                        <label for="makeListRakeSelect"
+                            style="display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem; font-weight: 600;">Select
+                            Rake Number</label>
                         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                            <select id="makeListRakeSelect" class="settings-input" style="flex: 1; min-width: 160px;" onchange="handleMakeListRakeChange()">
+                            <select id="makeListRakeSelect" class="settings-input" style="flex: 1; min-width: 160px;"
+                                onchange="handleMakeListRakeChange()">
                                 <!-- Populated dynamically -->
                             </select>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="fetchRakeMakes(true)" title="Refresh makes from Google Sheet" style="white-space: nowrap; padding: 0.45rem 0.75rem; font-size: 0.82rem;">🔄 Refresh from Sheet</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="fetchRakeMakes(true)"
+                                title="Refresh makes from Google Sheet"
+                                style="white-space: nowrap; padding: 0.45rem 0.75rem; font-size: 0.82rem;">🔄 Refresh
+                                from Sheet</button>
                         </div>
                     </div>
 
@@ -1093,7 +1503,8 @@
 
             <!-- Save Section -->
             <div class="settings-actions">
-                <button type="button" id="saveCategoriesBtn" class="settings-save-btn" onclick="saveCategoriesToSheet()">
+                <button type="button" id="saveCategoriesBtn" class="settings-save-btn"
+                    onclick="saveCategoriesToSheet()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon">
                         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
                         <polyline points="17 21 17 13 7 13 7 21"></polyline>
@@ -1110,19 +1521,24 @@
                 <div class="settings-card-header">
                     <div>
                         <h2 class="settings-category-title">Offline Manuals Storage</h2>
-                        <span class="settings-category-subtitle">Cached PDF files stored locally on this device for instant offline access</span>
+                        <span class="settings-category-subtitle">Cached PDF files stored locally on this device for
+                            instant offline access</span>
                     </div>
                     <span id="manualsCacheCountBadge" class="category-count-badge">0 files</span>
                 </div>
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem;">
-                    <span id="manualsCacheSizeText" style="font-size: 0.88rem; color: var(--text-muted);">Total cached: 0 files (0 MB)</span>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="promptClearManualsCache()" style="border-color: rgba(239, 68, 68, 0.5); color: #f87171;">
+                <div
+                    style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem;">
+                    <span id="manualsCacheSizeText" style="font-size: 0.88rem; color: var(--text-muted);">Total cached:
+                        0 files (0 MB)</span>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="promptClearManualsCache()"
+                        style="border-color: rgba(239, 68, 68, 0.5); color: #f87171;">
                         🗑️ Clear Cached Manuals
                     </button>
                 </div>
             </section>
         </main>
-        <div style="text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
+        <div
+            style="text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
             v 6.1
         </div>
     </div>
@@ -1138,10 +1554,13 @@
         <main class="manuals-main">
             <!-- Search Bar -->
             <div class="manuals-search-box">
-                <svg class="manuals-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                <svg class="manuals-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
-                <input type="text" id="manualsSearchInput" class="manuals-search-input" placeholder="Search files..." oninput="onManualsSearchInput(this.value)">
+                <input type="text" id="manualsSearchInput" class="manuals-search-input" placeholder="Search files..."
+                    oninput="onManualsSearchInput(this.value)">
             </div>
 
             <!-- Breadcrumb -->
@@ -1156,42 +1575,64 @@
     <div id="pdfViewerOverlay" class="pdf-overlay" style="display: none;">
         <div class="pdf-viewer-header">
             <button type="button" class="pdf-close-btn" onclick="closePdfViewer()" title="Close">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="19" y1="5" x2="5" y2="19"/><line x1="5" y1="5" x2="19" y2="19"/>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <line x1="19" y1="5" x2="5" y2="19" />
+                    <line x1="5" y1="5" x2="19" y2="19" />
                 </svg>
             </button>
             <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1;">
                 <span id="pdfViewerTitle" class="pdf-viewer-title">Manual</span>
-                <span id="pdfOfflineBadge" class="pdf-offline-badge" style="display: none;" title="Loaded from offline device storage">⚡ Offline</span>
+                <span id="pdfOfflineBadge" class="pdf-offline-badge" style="display: none;"
+                    title="Loaded from offline device storage">⚡ Offline</span>
             </div>
             <div class="pdf-header-actions">
-                <button type="button" id="pdfRefreshBtn" class="pdf-header-icon-btn" onclick="forceRefreshCurrentPdf()" title="Redownload fresh copy from Drive" style="display: none;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <button type="button" id="pdfRefreshBtn" class="pdf-header-icon-btn" onclick="forceRefreshCurrentPdf()"
+                    title="Redownload fresh copy from Drive" style="display: none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
                         <polyline points="23 4 23 10 17 10"></polyline>
                         <polyline points="1 20 1 14 7 14"></polyline>
                         <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
                     </svg>
                 </button>
-                <button type="button" id="pdfFindToggleBtn" class="pdf-header-icon-btn" onclick="togglePdfSearchBar()" title="Find text">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                <button type="button" id="pdfFindToggleBtn" class="pdf-header-icon-btn" onclick="togglePdfSearchBar()"
+                    title="Find text">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
                     </svg>
                 </button>
-                <button type="button" id="pdfDownloadBtn" class="pdf-action-pill download-pill" onclick="downloadCurrentManualPdf()" title="Download PDF">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                <button type="button" id="pdfDownloadBtn" class="pdf-action-pill download-pill"
+                    onclick="downloadCurrentManualPdf()" title="Download PDF">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
                     <span>Save</span>
                 </button>
-                <button type="button" id="pdfShareBtn" class="pdf-action-pill share-pill" onclick="shareCurrentManualPdf()" title="Share PDF (WhatsApp, Telegram, Email, etc.)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                <button type="button" id="pdfShareBtn" class="pdf-action-pill share-pill"
+                    onclick="shareCurrentManualPdf()" title="Share PDF (WhatsApp, Telegram, Email, etc.)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
                     </svg>
                     <span>Share</span>
                 </button>
-                <a id="pdfExternalLinkBtn" class="pdf-header-icon-btn" href="#" target="_blank" rel="noopener" title="Open in Google Drive">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+                <a id="pdfExternalLinkBtn" class="pdf-header-icon-btn" href="#" target="_blank" rel="noopener"
+                    title="Open in Google Drive">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
                     </svg>
                 </a>
             </div>
@@ -1200,15 +1641,20 @@
         <!-- Inline PDF Text Search Bar -->
         <div id="pdfSearchBar" class="pdf-search-bar" style="display: none;">
             <div class="pdf-search-input-wrap">
-                <svg class="pdf-search-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                <svg class="pdf-search-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
                 <input type="text" id="pdfFindInput" class="pdf-find-input" placeholder="Find text in PDF...">
                 <span id="pdfFindCount" class="pdf-find-count"></span>
-                <button type="button" id="pdfFindClearBtn" class="pdf-find-clear-btn" onclick="clearPdfSearch()" title="Clear" style="display: none;">✕</button>
+                <button type="button" id="pdfFindClearBtn" class="pdf-find-clear-btn" onclick="clearPdfSearch()"
+                    title="Clear" style="display: none;">✕</button>
             </div>
-            <button type="button" id="pdfFindPrevBtn" class="pdf-nav-btn" onclick="navigatePdfMatch(-1)" title="Previous match" disabled>▲</button>
-            <button type="button" id="pdfFindNextBtn" class="pdf-nav-btn" onclick="navigatePdfMatch(1)" title="Next match" disabled>▼</button>
+            <button type="button" id="pdfFindPrevBtn" class="pdf-nav-btn" onclick="navigatePdfMatch(-1)"
+                title="Previous match" disabled>▲</button>
+            <button type="button" id="pdfFindNextBtn" class="pdf-nav-btn" onclick="navigatePdfMatch(1)"
+                title="Next match" disabled>▼</button>
         </div>
 
         <!-- Loading state -->
@@ -1233,28 +1679,41 @@
         </div>
 
         <!-- Fallback Iframe (for non-PDFs or very large files) -->
-        <iframe id="pdfIframe" class="pdf-iframe" src="" allow="autoplay" allowfullscreen style="display: none;"></iframe>
+        <iframe id="pdfIframe" class="pdf-iframe" src="" allow="autoplay" allowfullscreen
+            style="display: none;"></iframe>
     </div>
 
     <!-- Generated Arrival Report PDF Preview & Share Overlay -->
     <div id="generatedPdfOverlay" class="pdf-overlay" style="display: none;">
         <div class="pdf-viewer-header">
             <button type="button" class="pdf-close-btn" onclick="closeGeneratedPdfPreview()" title="Close">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="19" y1="5" x2="5" y2="19"/><line x1="5" y1="5" x2="19" y2="19"/>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <line x1="19" y1="5" x2="5" y2="19" />
+                    <line x1="5" y1="5" x2="19" y2="19" />
                 </svg>
             </button>
             <span id="generatedPdfTitle" class="pdf-viewer-title">Arrival Report PDF</span>
             <div class="pdf-header-actions">
-                <button type="button" id="generatedPdfDownloadBtn" class="pdf-action-pill download-pill" onclick="downloadGeneratedArrivalPdf()" title="Download PDF">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                <button type="button" id="generatedPdfDownloadBtn" class="pdf-action-pill download-pill"
+                    onclick="downloadGeneratedArrivalPdf()" title="Download PDF">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
                     <span>Save</span>
                 </button>
-                <button type="button" id="generatedPdfShareBtn" class="pdf-action-pill share-pill" onclick="shareGeneratedArrivalPdf()" title="Share PDF (WhatsApp, Telegram, etc.)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                <button type="button" id="generatedPdfShareBtn" class="pdf-action-pill share-pill"
+                    onclick="shareGeneratedArrivalPdf()" title="Share PDF (WhatsApp, Telegram, etc.)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
                     </svg>
                     <span>Share</span>
                 </button>
@@ -1271,30 +1730,40 @@
         <div class="defect-modal-dialog">
             <div class="defect-modal-header">
                 <h3 id="defectModalTitle">Add Defect</h3>
-                <button type="button" class="defect-modal-close" onclick="closeDefectModal(false)" title="Close">✕</button>
+                <button type="button" class="defect-modal-close" onclick="closeDefectModal(false)"
+                    title="Close">✕</button>
             </div>
             <form id="defectModalForm" onsubmit="event.preventDefault(); saveDefectModal();">
                 <div class="defect-modal-body">
                     <div class="form-group">
-                        <label for="defectModalCoachSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach Number <span style="color: #ef4444;">*</span></label>
+                        <label for="defectModalCoachSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach
+                            Number <span style="color: #ef4444;">*</span></label>
                         <select id="defectModalCoachSelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="defectModalCategorySelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Defect Category <span style="color: #ef4444;">*</span></label>
+                        <label for="defectModalCategorySelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Defect
+                            Category <span style="color: #ef4444;">*</span></label>
                         <select id="defectModalCategorySelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="defectModalDescInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Defect Description <span style="color: #ef4444;">*</span></label>
-                        <textarea id="defectModalDescInput" class="form-control defect-desc-input" rows="4" placeholder="Enter defect / issue details..." required style="width: 100%;"></textarea>
+                        <label for="defectModalDescInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Defect
+                            Description <span style="color: #ef4444;">*</span></label>
+                        <textarea id="defectModalDescInput" class="form-control defect-desc-input" rows="4"
+                            placeholder="Enter defect / issue details..." required style="width: 100%;"></textarea>
                     </div>
                 </div>
                 <div class="defect-modal-footer">
-                    <button type="button" class="btn btn-secondary" onclick="closeDefectModal(false)" style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
-                    <button type="submit" id="defectModalSaveBtn" class="btn btn-primary" style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600;">
+                    <button type="button" class="btn btn-secondary" onclick="closeDefectModal(false)"
+                        style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
+                    <button type="submit" id="defectModalSaveBtn" class="btn btn-primary"
+                        style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600;">
                         <span>Save Defect</span>
                     </button>
                 </div>
@@ -1307,51 +1776,75 @@
         <div class="defect-modal-dialog">
             <div class="defect-modal-header">
                 <h3 id="rmModalTitle" style="color: #c084fc;">Add Rail Madad Complaint</h3>
-                <button type="button" class="defect-modal-close" onclick="closeRailMadadModal(false)" title="Close">✕</button>
+                <button type="button" class="defect-modal-close" onclick="closeRailMadadModal(false)"
+                    title="Close">✕</button>
             </div>
             <form id="rmModalForm" onsubmit="event.preventDefault(); saveRailMadadModal();">
                 <div class="defect-modal-body">
                     <div class="form-row-2">
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="rmModalCoachSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach Number <span style="color: #ef4444;">*</span></label>
+                            <label for="rmModalCoachSelect"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach
+                                Number <span style="color: #ef4444;">*</span></label>
                             <select id="rmModalCoachSelect" class="form-control" required style="width: 100%;">
                                 <!-- Populated dynamically -->
                             </select>
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="rmModalSeatInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Seat Number</label>
-                            <input type="text" id="rmModalSeatInput" class="form-control" placeholder="e.g. 45 or 12, 13" style="width: 100%;">
+                            <label for="rmModalSeatInput"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Seat
+                                Number</label>
+                            <input type="text" id="rmModalSeatInput" class="form-control"
+                                placeholder="e.g. 45 or 12, 13" style="width: 100%;">
                         </div>
                     </div>
                     <div class="form-group" style="margin-top: 0.75rem;">
-                        <label for="rmModalRefInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">RM Reference No <span style="color: #ef4444;">*</span></label>
-                        <input type="text" id="rmModalRefInput" class="form-control" placeholder="e.g. RM-123456" required style="width: 100%;">
+                        <label for="rmModalRefInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">RM
+                            Reference No <span style="color: #ef4444;">*</span></label>
+                        <input type="text" id="rmModalRefInput" class="form-control" placeholder="e.g. RM-123456"
+                            required style="width: 100%;">
                     </div>
                     <div class="form-group">
-                        <label for="rmModalMainCatSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Complaint Main Category <span style="color: #ef4444;">*</span></label>
+                        <label for="rmModalMainCatSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Complaint
+                            Main Category <span style="color: #ef4444;">*</span></label>
                         <select id="rmModalMainCatSelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="rmModalSubCatSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Complaint Sub Category <span style="color: #ef4444;">*</span></label>
+                        <label for="rmModalSubCatSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Complaint
+                            Sub Category <span style="color: #ef4444;">*</span></label>
                         <select id="rmModalSubCatSelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
-                        <input type="text" id="rmModalSubCatCustom" class="form-control" placeholder="Type custom sub category" style="display: none; margin-top: 0.4rem; width: 100%;">
+                        <input type="text" id="rmModalSubCatCustom" class="form-control"
+                            placeholder="Type custom sub category"
+                            style="display: none; margin-top: 0.4rem; width: 100%;">
                     </div>
                     <div class="form-group">
-                        <label for="rmModalDescInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Complaint Description <span style="color: #ef4444;">*</span></label>
-                        <textarea id="rmModalDescInput" class="form-control defect-desc-input" rows="3" placeholder="Details of passenger complaint..." required style="width: 100%;"></textarea>
+                        <label for="rmModalDescInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Complaint
+                            Description <span style="color: #ef4444;">*</span></label>
+                        <textarea id="rmModalDescInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Details of passenger complaint..." required style="width: 100%;"></textarea>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="rmModalActionInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Action Taken Enroute <span style="color: #ef4444;">*</span></label>
-                        <textarea id="rmModalActionInput" class="form-control defect-desc-input" rows="3" placeholder="Action taken by technician / OBHS / crew..." required style="width: 100%;"></textarea>
+                        <label for="rmModalActionInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Action
+                            Taken Enroute <span style="color: #ef4444;">*</span></label>
+                        <textarea id="rmModalActionInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Action taken by technician / OBHS / crew..." required
+                            style="width: 100%;"></textarea>
                     </div>
                 </div>
                 <div class="defect-modal-footer">
-                    <button type="button" class="btn btn-secondary" onclick="closeRailMadadModal(false)" style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
-                    <button type="submit" id="rmModalSaveBtn" class="btn btn-primary" style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600; background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%); border-color: #a855f7;">
+                    <button type="button" class="btn btn-secondary" onclick="closeRailMadadModal(false)"
+                        style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
+                    <button type="submit" id="rmModalSaveBtn" class="btn btn-primary"
+                        style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600; background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%); border-color: #a855f7;">
                         <span>Save Complaint</span>
                     </button>
                 </div>
@@ -1364,54 +1857,83 @@
         <div class="defect-modal-dialog">
             <div class="defect-modal-header">
                 <h3 id="detentionModalTitle" style="color: #fb923c;">Add Detention</h3>
-                <button type="button" class="defect-modal-close" onclick="closeDetentionModal(false)" title="Close">✕</button>
+                <button type="button" class="defect-modal-close" onclick="closeDetentionModal(false)"
+                    title="Close">✕</button>
             </div>
             <form id="detentionModalForm" onsubmit="event.preventDefault(); saveDetentionModal();">
                 <div class="defect-modal-body">
                     <div class="form-row-2">
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="detentionModalCoachSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach Number <span style="color: #ef4444;">*</span></label>
+                            <label for="detentionModalCoachSelect"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach
+                                Number <span style="color: #ef4444;">*</span></label>
                             <select id="detentionModalCoachSelect" class="form-control" required style="width: 100%;">
                                 <!-- Populated dynamically -->
                             </select>
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="detentionModalStationInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Station <span style="color: #ef4444;">*</span></label>
-                            <input type="text" id="detentionModalStationInput" class="form-control" placeholder="e.g. SBC, SA, KPN" required style="width: 100%;">
+                            <label for="detentionModalStationInput"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Station
+                                <span style="color: #ef4444;">*</span></label>
+                            <input type="text" id="detentionModalStationInput" class="form-control"
+                                placeholder="e.g. SBC, SA, KPN" required style="width: 100%;">
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="detentionModalCategorySelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Detention Category <span style="color: #ef4444;">*</span></label>
+                        <label for="detentionModalCategorySelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Detention
+                            Category <span style="color: #ef4444;">*</span></label>
                         <select id="detentionModalCategorySelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
                     </div>
                     <div class="form-row-3 detention-times-row">
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="detentionModalFromInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Time From <span class="input-hint">(HH:MM)</span> <span style="color: #ef4444;">*</span></label>
-                            <input type="text" id="detentionModalFromInput" class="form-control detention-from" placeholder="08:27" maxlength="5" required style="width: 100%;">
+                            <label for="detentionModalFromInput"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Time
+                                From <span class="input-hint">(HH:MM)</span> <span
+                                    style="color: #ef4444;">*</span></label>
+                            <input type="text" id="detentionModalFromInput" class="form-control detention-from"
+                                placeholder="08:27" maxlength="5" required style="width: 100%;">
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="detentionModalToInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Time To <span class="input-hint">(HH:MM)</span> <span style="color: #ef4444;">*</span></label>
-                            <input type="text" id="detentionModalToInput" class="form-control detention-to" placeholder="08:28" maxlength="5" required style="width: 100%;">
+                            <label for="detentionModalToInput"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Time
+                                To <span class="input-hint">(HH:MM)</span> <span
+                                    style="color: #ef4444;">*</span></label>
+                            <input type="text" id="detentionModalToInput" class="form-control detention-to"
+                                placeholder="08:28" maxlength="5" required style="width: 100%;">
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="detentionModalTotalInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Total Duration</label>
-                            <input type="text" id="detentionModalTotalInput" class="form-control detention-total calculated-input" readonly placeholder="Auto" style="width: 100%;">
+                            <label for="detentionModalTotalInput"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Total
+                                Duration</label>
+                            <input type="text" id="detentionModalTotalInput"
+                                class="form-control detention-total calculated-input" readonly placeholder="Auto"
+                                style="width: 100%;">
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="detentionModalDescInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Issue Description <span style="color: #ef4444;">*</span></label>
-                        <textarea id="detentionModalDescInput" class="form-control defect-desc-input" rows="3" placeholder="Reason for train detention..." required style="width: 100%;"></textarea>
+                        <label for="detentionModalDescInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Issue
+                            Description <span style="color: #ef4444;">*</span></label>
+                        <textarea id="detentionModalDescInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Reason for train detention..." required style="width: 100%;"></textarea>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="detentionModalActionInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Action Taken <span style="color: #ef4444;">*</span></label>
-                        <textarea id="detentionModalActionInput" class="form-control defect-desc-input" rows="3" placeholder="Action taken to rectify and dispatch..." required style="width: 100%;"></textarea>
+                        <label for="detentionModalActionInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Action
+                            Taken <span style="color: #ef4444;">*</span></label>
+                        <textarea id="detentionModalActionInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Action taken to rectify and dispatch..." required
+                            style="width: 100%;"></textarea>
                     </div>
                 </div>
                 <div class="defect-modal-footer">
-                    <button type="button" class="btn btn-secondary" onclick="closeDetentionModal(false)" style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
-                    <button type="submit" id="detentionModalSaveBtn" class="btn btn-primary" style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600; background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); border-color: #f97316;">
+                    <button type="button" class="btn btn-secondary" onclick="closeDetentionModal(false)"
+                        style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
+                    <button type="submit" id="detentionModalSaveBtn" class="btn btn-primary"
+                        style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600; background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); border-color: #f97316;">
                         <span>Save Detention</span>
                     </button>
                 </div>
@@ -1424,19 +1946,24 @@
         <div class="defect-modal-dialog">
             <div class="defect-modal-header">
                 <h3 id="maintRemarkModalTitle" style="color: #38bdf8;">Add Defect Remark</h3>
-                <button type="button" class="defect-modal-close" onclick="closeMaintRemarkModal(false)" title="Close">✕</button>
+                <button type="button" class="defect-modal-close" onclick="closeMaintRemarkModal(false)"
+                    title="Close">✕</button>
             </div>
             <form id="maintRemarkModalForm" onsubmit="event.preventDefault(); saveMaintRemarkModal();">
                 <div class="defect-modal-body">
                     <div class="form-row-2">
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="maintModalCoachSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach Number <span style="color: #ef4444;">*</span></label>
+                            <label for="maintModalCoachSelect"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach
+                                Number <span style="color: #ef4444;">*</span></label>
                             <select id="maintModalCoachSelect" class="form-control" required style="width: 100%;">
                                 <!-- Populated dynamically -->
                             </select>
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="maintModalStatusSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Attention Status <span style="color: #ef4444;">*</span></label>
+                            <label for="maintModalStatusSelect"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Attention
+                                Status <span style="color: #ef4444;">*</span></label>
                             <select id="maintModalStatusSelect" class="form-control" required style="width: 100%;">
                                 <option value="Attended">✓ Attended (Resolved Today)</option>
                                 <option value="Pending">⚠️ Pending (Unresolved)</option>
@@ -1444,37 +1971,55 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="maintModalMainCatSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Main Category <span style="color: #ef4444;">*</span></label>
+                        <label for="maintModalMainCatSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Main
+                            Category <span style="color: #ef4444;">*</span></label>
                         <select id="maintModalMainCatSelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="maintModalSubCatSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Sub Category <span style="color: #ef4444;">*</span></label>
+                        <label for="maintModalSubCatSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Sub
+                            Category <span style="color: #ef4444;">*</span></label>
                         <select id="maintModalSubCatSelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
-                        <input type="text" id="maintModalSubCatCustom" class="form-control" placeholder="Specify other sub-category..." style="display: none; margin-top: 0.4rem; width: 100%;">
+                        <input type="text" id="maintModalSubCatCustom" class="form-control"
+                            placeholder="Specify other sub-category..."
+                            style="display: none; margin-top: 0.4rem; width: 100%;">
                     </div>
                     <div class="form-group">
-                        <label for="maintModalMakeInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: flex; justify-content: space-between; align-items: center;">
+                        <label for="maintModalMakeInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: flex; justify-content: space-between; align-items: center;">
                             <span>Make</span>
-                            <span id="maintModalMakeBadge" style="font-size: 0.72rem; color: #38bdf8; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); padding: 1px 6px; border-radius: 4px; display: none;">Predefined</span>
+                            <span id="maintModalMakeBadge"
+                                style="font-size: 0.72rem; color: #38bdf8; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); padding: 1px 6px; border-radius: 4px; display: none;">Predefined</span>
                         </label>
-                        <input type="text" id="maintModalMakeInput" class="form-control" placeholder="Enter make (or auto-filled if defined in Settings)" style="width: 100%;">
+                        <input type="text" id="maintModalMakeInput" class="form-control"
+                            placeholder="Enter make (or auto-filled if defined in Settings)" style="width: 100%;">
                     </div>
                     <div class="form-group">
-                        <label for="maintModalDescInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Defect Description <span style="color: #ef4444;">*</span></label>
-                        <textarea id="maintModalDescInput" class="form-control defect-desc-input" rows="3" placeholder="Describe defect details..." required style="width: 100%;"></textarea>
+                        <label for="maintModalDescInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Defect
+                            Description <span style="color: #ef4444;">*</span></label>
+                        <textarea id="maintModalDescInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Describe defect details..." required style="width: 100%;"></textarea>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="maintModalActionInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Attention Given / Action Taken</label>
-                        <textarea id="maintModalActionInput" class="form-control defect-desc-input" rows="3" placeholder="Action taken / rectification details..." style="width: 100%;"></textarea>
+                        <label for="maintModalActionInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Attention
+                            Given / Action Taken</label>
+                        <textarea id="maintModalActionInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Action taken / rectification details..." style="width: 100%;"></textarea>
                     </div>
                 </div>
                 <div class="defect-modal-footer">
-                    <button type="button" class="btn btn-secondary" onclick="closeMaintRemarkModal(false)" style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
-                    <button type="button" id="maintRemarkModalSaveBtn" class="btn btn-primary" onclick="saveMaintRemarkModal()" style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600;">
+                    <button type="button" class="btn btn-secondary" onclick="closeMaintRemarkModal(false)"
+                        style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
+                    <button type="button" id="maintRemarkModalSaveBtn" class="btn btn-primary"
+                        onclick="saveMaintRemarkModal()"
+                        style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600;">
                         <span>Save Defect</span>
                     </button>
                 </div>
@@ -1487,64 +2032,148 @@
         <div class="defect-modal-dialog">
             <div class="defect-modal-header">
                 <h3 id="maintPendingModalTitle" style="color: #fbbf24;">Pending Defect</h3>
-                <button type="button" class="defect-modal-close" onclick="closeMaintPendingModal(false)" title="Close">✕</button>
+                <button type="button" class="defect-modal-close" onclick="closeMaintPendingModal(false)"
+                    title="Close">✕</button>
             </div>
             <form id="maintPendingModalForm" onsubmit="event.preventDefault(); saveMaintPendingModal();">
                 <div class="defect-modal-body">
-                    <div id="maintPendingOriginBanner" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 0.5rem; padding: 0.55rem 0.8rem; margin-bottom: 0.85rem; font-size: 0.85rem; color: #fbbf24; line-height: 1.4;">
-                        ⚠️ <strong>Originally Logged:</strong> <span id="maintPendingOrigDateText"></span> <span id="maintPendingOrigTrainText"></span>
+                    <div id="maintPendingOriginBanner"
+                        style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 0.5rem; padding: 0.55rem 0.8rem; margin-bottom: 0.85rem; font-size: 0.85rem; color: #fbbf24; line-height: 1.4;">
+                        ⚠️ <strong>Originally Logged:</strong> <span id="maintPendingOrigDateText"></span> <span
+                            id="maintPendingOrigTrainText"></span>
                     </div>
                     <div class="form-row-2">
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="maintPendingStatusSelect" style="font-weight: 500; font-size: 0.88rem; color: #fbbf24; margin-bottom: 0.35rem; display: block;">Attention Status <span style="color: #ef4444;">*</span></label>
+                            <label for="maintPendingStatusSelect"
+                                style="font-weight: 500; font-size: 0.88rem; color: #fbbf24; margin-bottom: 0.35rem; display: block;">Attention
+                                Status <span style="color: #ef4444;">*</span></label>
                             <select id="maintPendingStatusSelect" class="form-control" required style="width: 100%;">
                                 <option value="Pending">⚠️ Pending (Still Unresolved)</option>
                                 <option value="Attended">✓ Attended (Resolved Today)</option>
                             </select>
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="maintPendingCoachSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach Number <span style="color: #ef4444;">*</span></label>
+                            <label for="maintPendingCoachSelect"
+                                style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach
+                                Number <span style="color: #ef4444;">*</span></label>
                             <select id="maintPendingCoachSelect" class="form-control" required style="width: 100%;">
                                 <!-- Populated dynamically -->
                             </select>
                         </div>
                     </div>
-                    <div id="maintPendingAttendedStrip" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 0.45rem; padding: 0.45rem 0.75rem; font-size: 0.82rem; color: #34d399; margin-top: 0.75rem; margin-bottom: 0.25rem; display: none;">
-                        ✓ Resolving on today's date (<span id="maintPendingAttendedDateText"></span>) — will shift to Section 1 upon saving!
+                    <div id="maintPendingAttendedStrip"
+                        style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 0.45rem; padding: 0.45rem 0.75rem; font-size: 0.82rem; color: #34d399; margin-top: 0.75rem; margin-bottom: 0.25rem; display: none;">
+                        ✓ Resolving on today's date (<span id="maintPendingAttendedDateText"></span>) — will shift to
+                        Section 1 upon saving!
                     </div>
                     <div class="form-group" style="margin-top: 0.75rem;">
-                        <label for="maintPendingMainCatSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Main Category <span style="color: #ef4444;">*</span></label>
+                        <label for="maintPendingMainCatSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Main
+                            Category <span style="color: #ef4444;">*</span></label>
                         <select id="maintPendingMainCatSelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="maintPendingSubCatSelect" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Sub Category <span style="color: #ef4444;">*</span></label>
+                        <label for="maintPendingSubCatSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Sub
+                            Category <span style="color: #ef4444;">*</span></label>
                         <select id="maintPendingSubCatSelect" class="form-control" required style="width: 100%;">
                             <!-- Populated dynamically -->
                         </select>
-                        <input type="text" id="maintPendingSubCatCustom" class="form-control" placeholder="Specify other sub-category..." style="display: none; margin-top: 0.4rem; width: 100%;">
+                        <input type="text" id="maintPendingSubCatCustom" class="form-control"
+                            placeholder="Specify other sub-category..."
+                            style="display: none; margin-top: 0.4rem; width: 100%;">
                     </div>
                     <div class="form-group">
-                        <label for="maintPendingMakeInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: flex; justify-content: space-between; align-items: center;">
+                        <label for="maintPendingMakeInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: flex; justify-content: space-between; align-items: center;">
                             <span>Make</span>
-                            <span id="maintPendingMakeBadge" style="font-size: 0.72rem; color: #38bdf8; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); padding: 1px 6px; border-radius: 4px; display: none;">Predefined</span>
+                            <span id="maintPendingMakeBadge"
+                                style="font-size: 0.72rem; color: #38bdf8; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); padding: 1px 6px; border-radius: 4px; display: none;">Predefined</span>
                         </label>
-                        <input type="text" id="maintPendingMakeInput" class="form-control" placeholder="Enter make (or auto-filled if defined in Settings)" style="width: 100%;">
+                        <input type="text" id="maintPendingMakeInput" class="form-control"
+                            placeholder="Enter make (or auto-filled if defined in Settings)" style="width: 100%;">
                     </div>
                     <div class="form-group">
-                        <label for="maintPendingDescInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Defect Description <span style="color: #ef4444;">*</span></label>
-                        <textarea id="maintPendingDescInput" class="form-control defect-desc-input" rows="3" placeholder="Describe defect details..." required style="width: 100%;"></textarea>
+                        <label for="maintPendingDescInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Defect
+                            Description <span style="color: #ef4444;">*</span></label>
+                        <textarea id="maintPendingDescInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Describe defect details..." required style="width: 100%;"></textarea>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="maintPendingActionInput" style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Attention Given / Action Taken Today</label>
-                        <textarea id="maintPendingActionInput" class="form-control defect-desc-input" rows="3" placeholder="Action taken / rectification details today..." style="width: 100%;"></textarea>
+                        <label for="maintPendingActionInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Attention
+                            Given / Action Taken Today</label>
+                        <textarea id="maintPendingActionInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Action taken / rectification details today..." style="width: 100%;"></textarea>
                     </div>
                 </div>
                 <div class="defect-modal-footer">
-                    <button type="button" class="btn btn-secondary" onclick="closeMaintPendingModal(false)" style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
-                    <button type="button" id="maintPendingModalSaveBtn" class="btn btn-primary" onclick="saveMaintPendingModal()" style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border-color: #f59e0b;">
+                    <button type="button" class="btn btn-secondary" onclick="closeMaintPendingModal(false)"
+                        style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
+                    <button type="button" id="maintPendingModalSaveBtn" class="btn btn-primary"
+                        onclick="saveMaintPendingModal()"
+                        style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border-color: #f59e0b;">
                         <span>Update Defect Status</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add / Edit AMC Defect Modal -->
+    <div id="amcDefectModal" class="defect-modal-overlay" style="display: none;">
+        <div class="defect-modal-dialog">
+            <div class="defect-modal-header">
+                <h3 id="amcDefectModalTitle" style="color: #38bdf8;">Add AMC Defect</h3>
+                <button type="button" class="defect-modal-close" onclick="closeAmcDefectModal(false)"
+                    title="Close">✕</button>
+            </div>
+            <form id="amcDefectModalForm" onsubmit="event.preventDefault(); saveAmcDefectModal();">
+                <div class="defect-modal-body">
+                    <div class="form-group">
+                        <label for="amcModalCoachSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Coach
+                            Number <span style="color: #ef4444;">*</span></label>
+                        <select id="amcModalCoachSelect" class="form-control" required style="width: 100%;">
+                            <!-- Populated dynamically based on Rake -->
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="amcModalMainCatSelect"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Main
+                            Category <span style="color: #ef4444;">*</span></label>
+                        <select id="amcModalMainCatSelect" class="form-control" required
+                            onchange="handleAmcModalMainCatChange()" style="width: 100%;">
+                            <!-- Populated dynamically -->
+                        </select>
+                        <input type="text" id="amcModalMainCatCustom" class="form-control"
+                            placeholder="Specify custom main category..."
+                            style="display: none; margin-top: 0.45rem; width: 100%;">
+                    </div>
+                    <div class="form-group">
+                        <label for="amcModalIssueInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Issue
+                            Description <span style="color: #ef4444;">*</span></label>
+                        <textarea id="amcModalIssueInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Describe the issue..." required style="width: 100%;"></textarea>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="amcModalWorkInput"
+                            style="font-weight: 500; font-size: 0.88rem; color: #cbd5e1; margin-bottom: 0.35rem; display: block;">Work
+                            Attended Description</label>
+                        <textarea id="amcModalWorkInput" class="form-control defect-desc-input" rows="3"
+                            placeholder="Describe work attended / action taken..." style="width: 100%;"></textarea>
+                    </div>
+                </div>
+                <div class="defect-modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeAmcDefectModal(false)"
+                        style="padding: 0.55rem 1.1rem; font-size: 0.88rem;">Cancel</button>
+                    <button type="submit" id="amcDefectModalSaveBtn" class="btn btn-primary"
+                        style="padding: 0.55rem 1.3rem; font-size: 0.88rem; font-weight: 600;">
+                        <span>Save Defect</span>
                     </button>
                 </div>
             </form>
@@ -1565,7 +2194,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <!-- Main Logic -->
-    <script src="app.js?v=6.4"></script>
+    <script src="app.js?v=6.5"></script>
 </body>
 
 </html>

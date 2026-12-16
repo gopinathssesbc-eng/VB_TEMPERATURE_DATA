@@ -186,8 +186,16 @@ h1 {
 
 /* Modern Menu Grid & Cards */
 .menu-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.5rem;
     text-align: center;
     margin-bottom: 0.5rem;
+}
+
+.menu-header-spacer {
+    min-width: 1px;
 }
 
 .menu-app-title {
@@ -198,6 +206,34 @@ h1 {
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     letter-spacing: 0.5px;
+}
+
+button.menu-logout-btn {
+    justify-self: end;
+    width: auto;
+    padding: 0.42rem 0.78rem;
+    border-radius: 0.55rem;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.42);
+    color: #fca5a5;
+    font-size: 0.8rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+button.menu-logout-btn:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.28);
+    border-color: #f87171;
+    color: #ffffff;
+    transform: none;
+}
+
+button.menu-logout-btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
 }
 
 .menu-grid {
@@ -3218,4 +3254,87 @@ button.ln-search-clear-btn {
 button.ln-search-clear-btn:hover:not(:disabled) {
     background: rgba(148, 163, 184, 0.28);
     transform: none;
+}
+
+.ln-selection-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    margin-bottom: 0.75rem;
+    border-radius: 0.55rem;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.ln-sel-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.ln-sel-badge {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #94a3b8;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.4rem;
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.ln-sel-badge.has-items {
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+}
+
+button.ln-sel-btn {
+    width: auto;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+    border-radius: 0.4rem;
+    background: rgba(148, 163, 184, 0.16);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+button.ln-sel-btn:hover:not(:disabled) {
+    background: rgba(148, 163, 184, 0.28);
+    transform: none;
+}
+
+button.ln-pdf-btn {
+    width: auto;
+    padding: 0.38rem 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    border-radius: 0.45rem;
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: none;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+button.ln-pdf-btn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #38bdf8 0%, #1d4ed8 100%);
+    transform: translateY(-1px);
+}
+
+input.ln-fault-chk {
+    width: 17px;
+    height: 17px;
+    accent-color: #38bdf8;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin: 0 0.15rem 0 0;
+}
+
+#lnSummaryList .defect-list-item.ln-selected {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.55);
 }

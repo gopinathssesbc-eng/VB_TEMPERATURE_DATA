@@ -102,6 +102,7 @@ const dashboardLoading = document.getElementById('dashboardLoading');
 const dashboardCharts = document.getElementById('dashboardCharts');
 
 let currentPassword = "";
+let currentAuthRole = "main";
 let currentCachedData = [];
 let chartInstances = []; // To track and destroy old charts
 
@@ -272,11 +273,36 @@ function doCloseGeneratedPdfPreview() {
 
 function doBackToMenu() {
     hideAllScreens();
-    if (menuScreen) menuScreen.style.display = 'flex';
+    if (currentAuthRole === 'amc') {
+        const amcMenu = document.getElementById('amcMenuScreen');
+        if (amcMenu) amcMenu.style.display = 'flex';
+    } else {
+        if (menuScreen) menuScreen.style.display = 'flex';
+    }
 }
+
+function logoutFromApp() {
+    currentPassword = "";
+    currentAuthRole = "main";
+    appNavDepth = 0;
+    document.body.classList.remove('logged-in');
+    hideAllScreens();
+    if (passwordInput) {
+        passwordInput.value = '';
+        setTimeout(() => passwordInput.focus(), 50);
+    }
+    if (passwordError) passwordError.classList.add('hidden');
+    if (passwordModal) passwordModal.style.display = 'flex';
+}
+window.logoutFromApp = logoutFromApp;
 
 function handleAppBack() {
     // 0. Close Modals if open
+    const amcDefectModal = document.getElementById('amcDefectModal');
+    if (amcDefectModal && amcDefectModal.style.display !== 'none') {
+        closeAmcDefectModal(true);
+        return true;
+    }
     const maintPendingModal = document.getElementById('maintPendingModal');
     if (maintPendingModal && maintPendingModal.style.display !== 'none') {
         closeMaintPendingModal(true);
@@ -353,6 +379,8 @@ function handleAppBack() {
     const maintScreen = document.getElementById('maintenanceRemarksScreen');
     const rmReportScreen = document.getElementById('railMadadReportScreen');
     const loconetFaultsScreen = document.getElementById('loconetFaultsScreen');
+    const amcEntryScreen = document.getElementById('amcEntryScreen');
+    const amcSettingsScreen = document.getElementById('amcSettingsScreen');
     const dashboardScreen = document.getElementById('dashboardScreen');
     const settingsScreen = document.getElementById('settingsScreen');
 
@@ -362,6 +390,8 @@ function handleAppBack() {
         (maintScreen && maintScreen.style.display !== 'none') ||
         (rmReportScreen && rmReportScreen.style.display !== 'none') ||
         (loconetFaultsScreen && loconetFaultsScreen.style.display !== 'none') ||
+        (amcEntryScreen && amcEntryScreen.style.display !== 'none') ||
+        (amcSettingsScreen && amcSettingsScreen.style.display !== 'none') ||
         (dashboardScreen && dashboardScreen.style.display !== 'none') ||
         (settingsScreen && settingsScreen.style.display !== 'none')
     );
@@ -371,7 +401,11 @@ function handleAppBack() {
         return true;
     }
 
-    // 6. On Main Menu screen
+    // 6. On Main Menu or AMC Menu screen
+    const amcMenuScreen = document.getElementById('amcMenuScreen');
+    if (amcMenuScreen && amcMenuScreen.style.display !== 'none') {
+        return false;
+    }
     const menuScreen = document.getElementById('menuScreen');
     if (menuScreen && menuScreen.style.display !== 'none') {
         const list = document.getElementById('rakeDashboardsList');
@@ -414,6 +448,12 @@ function hideAllScreens() {
     if (rmReportScreen) rmReportScreen.style.display = 'none';
     const loconetFaultsScreen = document.getElementById('loconetFaultsScreen');
     if (loconetFaultsScreen) loconetFaultsScreen.style.display = 'none';
+    const amcMenuScreen = document.getElementById('amcMenuScreen');
+    if (amcMenuScreen) amcMenuScreen.style.display = 'none';
+    const amcEntryScreen = document.getElementById('amcEntryScreen');
+    if (amcEntryScreen) amcEntryScreen.style.display = 'none';
+    const amcSettingsScreen = document.getElementById('amcSettingsScreen');
+    if (amcSettingsScreen) amcSettingsScreen.style.display = 'none';
     const settingsScreen = document.getElementById('settingsScreen');
     if (settingsScreen) settingsScreen.style.display = 'none';
     const manualsScreen = document.getElementById('manualsScreen');
@@ -425,6 +465,7 @@ function hideAllScreens() {
     if (typeof closeDetentionModal === 'function') closeDetentionModal(true);
     if (typeof closeMaintRemarkModal === 'function') closeMaintRemarkModal(true);
     if (typeof closeMaintPendingModal === 'function') closeMaintPendingModal(true);
+    if (typeof closeAmcDefectModal === 'function') closeAmcDefectModal(true);
 }
 
 function backToMenu() {
@@ -2534,12 +2575,26 @@ passwordForm.addEventListener('submit', async (e) => {
     passwordError.classList.add('hidden');
 
     try {
-        const urlWithParams = `${getWebAppUrl('IC2021')}?password=${encodeURIComponent(enteredPassword)}&train=IC2021`;
+        const enteredTrimmed = String(enteredPassword || '').trim();
+        const urlWithParams = `${getWebAppUrl('IC2021')}?action=verify_login&password=${encodeURIComponent(enteredTrimmed)}&train=IC2021`;
         const response = await fetch(urlWithParams);
         const result = await response.json();
 
-        if (result.status === "success") {
-            currentPassword = enteredPassword;
+        const isAmcLogin = (result.status === "success" && result.role === "amc") || (enteredTrimmed === "1111");
+
+        if (isAmcLogin) {
+            currentPassword = enteredTrimmed;
+            currentAuthRole = "amc";
+            document.body.classList.add('logged-in');
+            hideAllScreens();
+            const amcMenu = document.getElementById('amcMenuScreen');
+            if (amcMenu) amcMenu.style.display = 'flex';
+            initAppHistory();
+            if (typeof fetchMaintenanceCategories === 'function') fetchMaintenanceCategories();
+            if (typeof fetchAmcCategories === 'function') fetchAmcCategories();
+        } else if (result.status === "success") {
+            currentPassword = enteredTrimmed;
+            currentAuthRole = "main";
             document.body.classList.add('logged-in');
             hideAllScreens();
             menuScreen.style.display = 'flex'; // Go to menu instead of data entry
@@ -2550,8 +2605,18 @@ passwordForm.addEventListener('submit', async (e) => {
             passwordError.classList.remove('hidden');
         }
     } catch (error) {
-        passwordError.textContent = "Network error. Check connection.";
-        passwordError.classList.remove('hidden');
+        if (String(enteredPassword || '').trim() === '1111') {
+            currentPassword = '1111';
+            currentAuthRole = 'amc';
+            document.body.classList.add('logged-in');
+            hideAllScreens();
+            const amcMenu = document.getElementById('amcMenuScreen');
+            if (amcMenu) amcMenu.style.display = 'flex';
+            initAppHistory();
+        } else {
+            passwordError.textContent = "Network error. Check connection.";
+            passwordError.classList.remove('hidden');
+        }
     } finally {
         passwordSubmitBtn.disabled = false;
         btnText.textContent = 'Unlock';
@@ -9700,7 +9765,7 @@ function generateArrivalReportPdf() {
         doc.setFont(fontName, 'normal');
         doc.setFontSize(8);
         doc.setTextColor(100, 116, 139);
-        doc.text('VB Escorting App  |  SBC Coaching Depot', marginX, pageHeight - 8);
+        doc.text('VB APP  |  SBC Coaching Depot', marginX, pageHeight - 8);
         doc.text(`Page ${i} of ${totalPages}`, pageWidth - marginX, pageHeight - 8, { align: 'right' });
     }
 
@@ -10046,7 +10111,7 @@ function generateMaintenanceRemarksPdf() {
         doc.setFont(fontName, 'normal');
         doc.setFontSize(8);
         doc.setTextColor(100, 116, 139);
-        doc.text('VB Escorting App  |  SBC Coaching Depot', marginX, pageHeight - 8);
+        doc.text('VB APP  |  SBC Coaching Depot', marginX, pageHeight - 8);
         doc.text(`Page ${i} of ${totalPages}`, pageWidth - marginX, pageHeight - 8, { align: 'right' });
     }
 
@@ -10598,7 +10663,8 @@ let lnState = {
     selectedModule: 'ALL',
     renderedGroups: [],
     groupRowsCache: {},
-    expandedGroupKeys: {}
+    expandedGroupKeys: {},
+    selectedGroupKeys: {}
 };
 
 function openLocoNetFaults() {
@@ -10793,6 +10859,7 @@ async function loadLocoNetFaults(forceSyncFromLocoNet = false) {
         lnState.renderedGroups = [];
         lnState.groupRowsCache = {};
         lnState.expandedGroupKeys = {};
+        lnState.selectedGroupKeys = {};
 
         const searchInp = document.getElementById('lnFaultSearchInput');
         if (searchInp) searchInp.value = '';
@@ -11086,6 +11153,67 @@ function renderLnGroupDrawerHtml(entries) {
     `;
 }
 
+async function fetchLnGroupInstances(s) {
+    const key = getLnGroupKey(s);
+    if (Array.isArray(lnState.groupRowsCache[key])) {
+        return lnState.groupRowsCache[key];
+    }
+
+    const cleanCoach = String(s.coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
+    const modName = String(s.moduleName || '').trim();
+    const codeStr = String(s.faultCode || '').trim();
+    const descStr = String(s.faultDescription || '').trim();
+    const unitStr = String(s.basicUnit || '').trim();
+
+    const coachParam = cleanCoach ? encodeURIComponent(cleanCoach) : 'ALL';
+    const modParam = modName ? encodeURIComponent(modName) : 'ALL';
+    const searchTerm = codeStr || descStr;
+    const searchParam = searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : '';
+
+    const allMatched = [];
+    let pageNum = 1;
+    let totalPages = 1;
+
+    while (pageNum <= totalPages) {
+        const url = buildFaultSheetApiUrl('get_faults', 'page', false) +
+            `&coach=${coachParam}&module=${modParam}${searchParam}&page=${pageNum}&pageSize=2000`;
+        const res = await fetch(url);
+        const result = await res.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Failed to load group faults');
+
+        totalPages = (result.pagination && result.pagination.totalPages) ? result.pagination.totalPages : 1;
+        const pageFaults = Array.isArray(result.faults) ? result.faults : [];
+        pageFaults.forEach(f => {
+            const fCoach = String(f.coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
+            const fUnit = String(f.basicUnit || '').trim();
+            const fMod = String(f.moduleName || '').trim();
+            const fCode = String(f.faultCode || '').trim();
+            const fDesc = String(f.faultDescription || '').trim();
+            if (fCoach === cleanCoach && fUnit === unitStr && fMod === modName && fCode === codeStr && fDesc === descStr) {
+                allMatched.push(f);
+            }
+        });
+        pageNum++;
+    }
+
+    // Sort all instances chronologically by timestamp (earliest to latest)
+    allMatched.forEach((f, idx) => {
+        f._origIdx = idx;
+        f._tsMs = parseLnTimestampMs(f.timestamp);
+    });
+    allMatched.sort((a, b) => {
+        const ta = a._tsMs;
+        const tb = b._tsMs;
+        if (ta !== null && tb !== null && ta !== tb) return ta - tb;
+        if (ta !== null && tb === null) return -1;
+        if (ta === null && tb !== null) return 1;
+        return a._origIdx - b._origIdx;
+    });
+
+    lnState.groupRowsCache[key] = allMatched;
+    return allMatched;
+}
+
 async function toggleLnGroupDetails(idx) {
     const s = lnState.renderedGroups && lnState.renderedGroups[idx];
     if (!s) return;
@@ -11113,44 +11241,7 @@ async function toggleLnGroupDetails(idx) {
     drawer.innerHTML = `<div style="padding:0.75rem; text-align:center; font-size:0.8rem; color:#38bdf8;">Loading all ${Number(s.count || 0).toLocaleString()} faults in this group...</div>`;
 
     try {
-        const cleanCoach = String(s.coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
-        const modName = String(s.moduleName || '').trim();
-        const codeStr = String(s.faultCode || '').trim();
-        const descStr = String(s.faultDescription || '').trim();
-        const unitStr = String(s.basicUnit || '').trim();
-
-        const coachParam = cleanCoach ? encodeURIComponent(cleanCoach) : 'ALL';
-        const modParam = modName ? encodeURIComponent(modName) : 'ALL';
-        const searchTerm = codeStr || descStr;
-        const searchParam = searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : '';
-
-        const allMatched = [];
-        let pageNum = 1;
-        let totalPages = 1;
-
-        while (pageNum <= totalPages) {
-            const url = buildFaultSheetApiUrl('get_faults', 'page', false) +
-                `&coach=${coachParam}&module=${modParam}${searchParam}&page=${pageNum}&pageSize=2000`;
-            const res = await fetch(url);
-            const result = await res.json();
-            if (result.status !== 'success') throw new Error(result.message || 'Failed to load group faults');
-
-            totalPages = (result.pagination && result.pagination.totalPages) ? result.pagination.totalPages : 1;
-            const pageFaults = Array.isArray(result.faults) ? result.faults : [];
-            pageFaults.forEach(f => {
-                const fCoach = String(f.coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
-                const fUnit = String(f.basicUnit || '').trim();
-                const fMod = String(f.moduleName || '').trim();
-                const fCode = String(f.faultCode || '').trim();
-                const fDesc = String(f.faultDescription || '').trim();
-                if (fCoach === cleanCoach && fUnit === unitStr && fMod === modName && fCode === codeStr && fDesc === descStr) {
-                    allMatched.push(f);
-                }
-            });
-            pageNum++;
-        }
-
-        lnState.groupRowsCache[key] = allMatched;
+        const allMatched = await fetchLnGroupInstances(s);
         if (lnState.expandedGroupKeys[key]) {
             const latestDrawer = document.getElementById(`lnGroupDrawer-${idx}`);
             if (latestDrawer) latestDrawer.innerHTML = renderLnGroupDrawerHtml(allMatched);
@@ -11166,12 +11257,355 @@ async function toggleLnGroupDetails(idx) {
 }
 window.toggleLnGroupDetails = toggleLnGroupDetails;
 
+function updateLnSelectionToolbar() {
+    const selectedList = Object.values(lnState.selectedGroupKeys || {});
+    const count = selectedList.length;
+    const countEl = document.getElementById('lnSelectedCountText');
+    const clearBtn = document.getElementById('lnClearSelBtn');
+    const pdfBtn = document.getElementById('lnGeneratePdfBtn');
+    if (countEl) {
+        countEl.textContent = `${count} selected`;
+        if (count > 0) countEl.classList.add('has-items');
+        else countEl.classList.remove('has-items');
+    }
+    if (clearBtn) clearBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+    if (pdfBtn) pdfBtn.textContent = `📄 Generate PDF (${count})`;
+}
+
+function toggleLnFaultSelection(idx, isChecked) {
+    const s = lnState.renderedGroups && lnState.renderedGroups[idx];
+    if (!s) return;
+    const key = getLnGroupKey(s);
+    if (isChecked) {
+        lnState.selectedGroupKeys[key] = s;
+    } else {
+        delete lnState.selectedGroupKeys[key];
+    }
+    const cardEl = document.getElementById(`lnCard-${idx}`);
+    if (cardEl) {
+        if (isChecked) cardEl.classList.add('ln-selected');
+        else cardEl.classList.remove('ln-selected');
+    }
+    updateLnSelectionToolbar();
+}
+window.toggleLnFaultSelection = toggleLnFaultSelection;
+
+function selectAllVisibleLnFaults() {
+    const items = lnState.renderedGroups || [];
+    items.forEach(s => {
+        lnState.selectedGroupKeys[getLnGroupKey(s)] = s;
+    });
+    renderLocoNetSummaryList();
+}
+window.selectAllVisibleLnFaults = selectAllVisibleLnFaults;
+
+function clearSelectedLnFaults() {
+    lnState.selectedGroupKeys = {};
+    renderLocoNetSummaryList();
+}
+window.clearSelectedLnFaults = clearSelectedLnFaults;
+
+async function generateSelectedLocoNetFaultsPdf() {
+    const selectedFaults = Object.values(lnState.selectedGroupKeys || {});
+    if (selectedFaults.length === 0) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'No Faults Selected',
+            text: 'Please tick the checkbox on at least one fault in the list before generating the PDF.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
+        });
+        return;
+    }
+
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        Swal.fire({
+            icon: 'error',
+            title: 'PDF Library Not Loaded',
+            text: 'Please check your internet connection and refresh the app.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
+        });
+        return;
+    }
+
+    const pdfBtn = document.getElementById('lnGeneratePdfBtn');
+    const prevBtnText = pdfBtn ? pdfBtn.textContent : '';
+    if (pdfBtn) {
+        pdfBtn.disabled = true;
+        pdfBtn.textContent = '⏳ Loading instances...';
+    }
+
+    Swal.fire({
+        title: 'Building Selected Faults PDF',
+        html: `Fetching all instances for <strong>${selectedFaults.length}</strong> selected fault group(s) and sorting by time...`,
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        background: 'var(--surface)',
+        color: 'var(--text-main)',
+        didOpen: () => { Swal.showLoading(); }
+    });
+
+    try {
+        const groupInstanceArrays = await Promise.all(selectedFaults.map(s => fetchLnGroupInstances(s)));
+        const allInstances = [];
+        selectedFaults.forEach((s, gIdx) => {
+            const items = groupInstanceArrays[gIdx] || [];
+            items.forEach((f, itemIdx) => {
+                const ts = f.timestamp || s.firstTime || '-';
+                const tsMs = (typeof f._tsMs === 'number' && !Number.isNaN(f._tsMs)) ? f._tsMs : parseLnTimestampMs(ts);
+                allInstances.push({
+                    timestamp: ts,
+                    tsMs: tsMs,
+                    seq: allInstances.length,
+                    coachNo: f.coachNo || s.coachNo || '-',
+                    coachType: f.coachType || s.coachType || '',
+                    moduleName: f.moduleName || s.moduleName || '-',
+                    basicUnit: f.basicUnit || s.basicUnit || '-',
+                    faultCode: f.faultCode || s.faultCode || '-',
+                    faultDescription: f.faultDescription || s.faultDescription || '-',
+                    location: f.location || '-'
+                });
+            });
+        });
+
+        // Sort combined instances across all selected faults chronologically by time
+        allInstances.sort((a, b) => {
+            if (a.tsMs !== null && b.tsMs !== null && a.tsMs !== b.tsMs) return a.tsMs - b.tsMs;
+            if (a.tsMs !== null && b.tsMs === null) return -1;
+            if (a.tsMs === null && b.tsMs !== null) return 1;
+            return a.seq - b.seq;
+        });
+
+        // Allow spinner paint before rendering PDF tables
+        await new Promise(resolve => setTimeout(resolve, 30));
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const marginX = 10;
+        const cleanStr = (s) => String(s || '').replace(/[\u00A0\u202F\u200B]/g, ' ').trim();
+
+        const hasVfsRoboto = Boolean(window.pdfMake && window.pdfMake.vfs && window.pdfMake.vfs['Roboto-Regular.ttf']);
+        let fontName = 'helvetica';
+        if (hasVfsRoboto) {
+            try {
+                doc.addFileToVFS('Roboto-Regular.ttf', window.pdfMake.vfs['Roboto-Regular.ttf']);
+                doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+                if (window.pdfMake.vfs['Roboto-Medium.ttf']) {
+                    doc.addFileToVFS('Roboto-Medium.ttf', window.pdfMake.vfs['Roboto-Medium.ttf']);
+                    doc.addFont('Roboto-Medium.ttf', 'Roboto', 'bold');
+                }
+                fontName = 'Roboto';
+            } catch (e) {
+                fontName = 'helvetica';
+            }
+        }
+
+        const m = lnState.meta || {};
+        const locoNo = cleanStr(m.locoNo || getLnSelectedLoco() || '-');
+        const rakeLabel = locoNo === '235291' ? `${locoNo} (IC2015 / Rake 15)` : (locoNo === '235363' ? `${locoNo} (IC2021 / Rake 21)` : locoNo);
+        const faultDate = cleanStr(m.date || document.getElementById('lnDateInput')?.value || '-');
+        const zoneShed = `${cleanStr(m.zone || '-')} / ${cleanStr(m.shed || '-')}`;
+        const totalOccurrences = allInstances.length > 0
+            ? allInstances.length
+            : selectedFaults.reduce((sum, f) => sum + (Number(f.count) || 0), 0);
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const generatedAt = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+        // Header Banner
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, pageWidth, 24, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont(fontName, 'bold');
+        doc.setFontSize(13);
+        doc.text('VB APP - LOCONET SELECTED FAULTS REPORT', marginX, 11);
+        doc.setFont(fontName, 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`SBC Coaching Depot  |  Generated: ${generatedAt}`, marginX, 18);
+
+        // Summary Metadata Table
+        doc.autoTable({
+            startY: 28,
+            margin: { left: marginX, right: marginX },
+            theme: 'grid',
+            styles: { font: fontName, fontSize: 8.5, cellPadding: 2.5 },
+            head: [['Loco / Rake', 'Fault Date', 'Zone / Shed', 'Selected Faults']],
+            body: [[
+                rakeLabel,
+                faultDate,
+                zoneShed,
+                `${selectedFaults.length} group(s) (${totalOccurrences.toLocaleString()} instances)`
+            ]],
+            headStyles: {
+                font: fontName,
+                fillColor: [30, 58, 138],
+                textColor: 255,
+                fontStyle: 'bold'
+            },
+            bodyStyles: {
+                font: fontName,
+                textColor: [15, 23, 42]
+            }
+        });
+
+        const tableRows = selectedFaults.map((s, i) => [
+            String(i + 1),
+            cleanStr(`${s.coachNo || '-'}${s.coachType ? '\n(' + s.coachType + ')' : ''}`),
+            cleanStr(`${s.moduleName || '-'}\n${s.basicUnit || '-'}`),
+            cleanStr(`[${s.faultCode || '-'}] ${s.faultDescription || '-'}`),
+            `${Number(s.count || 0).toLocaleString()}x`,
+            cleanStr(`First: ${s.firstTime || '-'}\nLast: ${s.lastTime || '-'}`),
+            cleanStr((s.locations && s.locations.length) ? s.locations.join(', ') : '-')
+        ]);
+
+        const afterMetaY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 5 : 48;
+        doc.autoTable({
+            startY: afterMetaY,
+            margin: { left: marginX, right: marginX, bottom: 14 },
+            theme: 'grid',
+            styles: {
+                font: fontName,
+                fontSize: 7.8,
+                cellPadding: 2.2,
+                valign: 'top',
+                overflow: 'linebreak'
+            },
+            head: [['S.No', 'Coach', 'Module / Unit', 'Fault Code & Description', 'Count', 'First / Last Time', 'Locations']],
+            body: tableRows,
+            headStyles: {
+                font: fontName,
+                fillColor: [15, 23, 42],
+                textColor: 255,
+                fontStyle: 'bold',
+                fontSize: 8
+            },
+            columnStyles: {
+                0: { cellWidth: 10, halign: 'center' },
+                1: { cellWidth: 23 },
+                2: { cellWidth: 25 },
+                3: { cellWidth: 50 },
+                4: { cellWidth: 14, halign: 'center', fontStyle: 'bold' },
+                5: { cellWidth: 36 },
+                6: { cellWidth: 32 }
+            },
+            alternateRowStyles: {
+                fillColor: [248, 250, 252]
+            }
+        });
+
+        // Chronological Instances Section
+        if (allInstances.length > 0) {
+            let instancesStartY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 8 : afterMetaY + 20;
+            if (instancesStartY > pageHeight - 34) {
+                doc.addPage();
+                instancesStartY = 14;
+            }
+
+            doc.setFont(fontName, 'bold');
+            doc.setFontSize(10);
+            doc.setTextColor(15, 23, 42);
+            doc.text(`ALL INSTANCES IN ORDER OF TIME (${allInstances.length.toLocaleString()})`, marginX, instancesStartY);
+
+            const instanceRows = allInstances.map((inst, idx) => [
+                String(idx + 1),
+                cleanStr(inst.timestamp),
+                cleanStr(`${inst.coachNo || '-'}${inst.coachType ? '\n(' + inst.coachType + ')' : ''}`),
+                cleanStr(`${inst.moduleName || '-'}\n${inst.basicUnit || '-'}`),
+                cleanStr(`[${inst.faultCode || '-'}] ${inst.faultDescription || '-'}`),
+                cleanStr(inst.location || '-')
+            ]);
+
+            doc.autoTable({
+                startY: instancesStartY + 3,
+                margin: { left: marginX, right: marginX, bottom: 14 },
+                theme: 'grid',
+                styles: {
+                    font: fontName,
+                    fontSize: 7.4,
+                    cellPadding: 1.9,
+                    valign: 'top',
+                    overflow: 'linebreak'
+                },
+                head: [['S.No', 'Date & Time', 'Coach', 'Module / Unit', 'Fault Code & Description', 'Location']],
+                body: instanceRows,
+                headStyles: {
+                    font: fontName,
+                    fillColor: [30, 58, 138],
+                    textColor: 255,
+                    fontStyle: 'bold',
+                    fontSize: 7.8
+                },
+                columnStyles: {
+                    0: { cellWidth: 11, halign: 'center' },
+                    1: { cellWidth: 34 },
+                    2: { cellWidth: 24 },
+                    3: { cellWidth: 28 },
+                    4: { cellWidth: 61 },
+                    5: { cellWidth: 32 }
+                },
+                alternateRowStyles: {
+                    fillColor: [248, 250, 252]
+                }
+            });
+        }
+
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+            doc.setPage(i);
+            doc.setFont(fontName, 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(100, 116, 139);
+            doc.text('VB APP  |  SBC Coaching Depot', marginX, pageHeight - 7);
+            doc.text(`Page ${i} of ${totalPages}`, pageWidth - marginX, pageHeight - 7, { align: 'right' });
+        }
+
+        const safeLoco = locoNo.replace(/[^a-zA-Z0-9_-]+/g, '-');
+        const safeDate = faultDate.replace(/[^a-zA-Z0-9_-]+/g, '-');
+        const fileName = `LocoNet_Selected_Faults_${safeLoco}_${safeDate}.pdf`;
+        const pdfBlob = doc.output('blob');
+        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+        generatedPdfState.blob = pdfBlob;
+        generatedPdfState.file = pdfFile;
+        generatedPdfState.fileName = fileName;
+        generatedPdfState.summaryText =
+            `VB APP - LocoNet Fault Report\nLoco: ${rakeLabel}\nDate: ${faultDate}\nSelected Faults: ${selectedFaults.length} group(s) (${totalOccurrences} instances in order of time)`;
+
+        Swal.close();
+        openGeneratedPdfPreview(fileName, pdfBlob);
+    } catch (err) {
+        Swal.close();
+        Swal.fire({
+            icon: 'error',
+            title: 'PDF Generation Failed',
+            text: err.message || 'Could not load all selected fault instances.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: '#ef4444'
+        });
+    } finally {
+        if (pdfBtn) {
+            pdfBtn.disabled = false;
+            pdfBtn.textContent = prevBtnText || `📄 Generate PDF (${selectedFaults.length})`;
+        }
+    }
+}
+window.generateSelectedLocoNetFaultsPdf = generateSelectedLocoNetFaultsPdf;
+
 function renderLocoNetSummaryList() {
     const container = document.getElementById('lnSummaryList');
     if (!container) return;
     if (lnState.filteredSummary.length === 0) {
         lnState.renderedGroups = [];
         container.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text-muted);">No matching faults found.</div>';
+        updateLnSelectionToolbar();
         return;
     }
     const items = lnState.filteredSummary;
@@ -11180,11 +11614,13 @@ function renderLocoNetSummaryList() {
     container.innerHTML = items.map((s, idx) => {
         const key = getLnGroupKey(s);
         const isExpanded = Boolean(lnState.expandedGroupKeys[key]);
+        const isSelected = Boolean(lnState.selectedGroupKeys && lnState.selectedGroupKeys[key]);
         const cachedEntries = isExpanded ? lnState.groupRowsCache[key] : null;
         return `
-        <div class="defect-list-item" style="border-left: 3px solid ${s.category === 'A' ? '#ef4444' : s.category === 'B' ? '#f59e0b' : '#38bdf8'};">
+        <div id="lnCard-${idx}" class="defect-list-item${isSelected ? ' ln-selected' : ''}" style="border-left: 3px solid ${s.category === 'A' ? '#ef4444' : s.category === 'B' ? '#f59e0b' : '#38bdf8'};">
             <div class="defect-item-main" onclick="toggleLnGroupDetails(${idx})" style="cursor:pointer;">
                 <div class="defect-item-badges">
+                    <input type="checkbox" class="ln-fault-chk" ${isSelected ? 'checked' : ''} title="Select fault for PDF" onclick="event.stopPropagation();" onchange="toggleLnFaultSelection(${idx}, this.checked)">
                     <span class="defect-badge-index">#${idx + 1}</span>
                     <span class="defect-badge-coach">${escapeHtml(s.coachNo)}${s.coachType ? ' (' + escapeHtml(s.coachType) + ')' : ''}</span>
                     <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;${getLnCatColors(s.category)}">Cat ${escapeHtml(s.category || '-')}</span>
@@ -11208,4 +11644,881 @@ function renderLocoNetSummaryList() {
         </div>
         `;
     }).join('');
+    updateLnSelectionToolbar();
 }
+
+// ============================================================================
+// AMC SECTION (MEDHA, KB, AMIT) — PASSWORD 1111
+// ============================================================================
+const AMC_CATEGORIES_STORAGE_KEY = 'vb_app_amc_categories_v1';
+let cachedAmcCategories = loadAmcCategoriesFromStorage();
+
+function loadAmcCategoriesFromStorage() {
+    const empty = { categories: { MEDHA: [], KB: [], AMIT: [] }, configuredAmcs: { MEDHA: false, KB: false, AMIT: false } };
+    try {
+        const raw = localStorage.getItem(AMC_CATEGORIES_STORAGE_KEY);
+        if (!raw) return empty;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.categories && parsed.configuredAmcs) {
+            return {
+                categories: {
+                    MEDHA: Array.isArray(parsed.categories.MEDHA) ? parsed.categories.MEDHA : [],
+                    KB: Array.isArray(parsed.categories.KB) ? parsed.categories.KB : [],
+                    AMIT: Array.isArray(parsed.categories.AMIT) ? parsed.categories.AMIT : []
+                },
+                configuredAmcs: {
+                    MEDHA: Boolean(parsed.configuredAmcs.MEDHA),
+                    KB: Boolean(parsed.configuredAmcs.KB),
+                    AMIT: Boolean(parsed.configuredAmcs.AMIT)
+                }
+            };
+        }
+    } catch (e) { }
+    return empty;
+}
+
+function saveAmcCategoriesToStorage() {
+    try {
+        localStorage.setItem(AMC_CATEGORIES_STORAGE_KEY, JSON.stringify(cachedAmcCategories));
+    } catch (e) { }
+}
+
+function getDefaultAmcMainCategories() {
+    const base = Object.keys(cachedMaintenanceCategories || DEFAULT_MAINTENANCE_CATEGORIES || {});
+    const merged = [];
+    base.forEach(c => {
+        const clean = String(c || '').trim();
+        if (clean && !merged.some(m => m.toLowerCase() === clean.toLowerCase())) {
+            merged.push(clean);
+        }
+    });
+    if (merged.length === 0) {
+        merged.push('Interior', 'Propulsion', 'UG- Air');
+    }
+    return merged;
+}
+
+async function fetchAmcCategories() {
+    if (!currentPassword) return { ok: false, error: 'Not authenticated' };
+    try {
+        const targetUrl = ARRIVAL_REPORT_WEB_APP_URL || OLD_WEB_APP_URL;
+        const url = `${targetUrl}?action=get_amc_categories&password=${encodeURIComponent(currentPassword)}`;
+        const response = await fetch(url);
+        const result = await response.json();
+        if (result && result.status === 'success' && result.categories) {
+            const incomingCats = result.categories || {};
+            const incomingConf = result.configuredAmcs || {};
+            ['MEDHA', 'KB', 'AMIT'].forEach(v => {
+                if (Array.isArray(incomingCats[v])) {
+                    cachedAmcCategories.categories[v] = incomingCats[v].map(x => String(x || '').trim()).filter(Boolean);
+                }
+                if (typeof incomingConf[v] === 'boolean') {
+                    cachedAmcCategories.configuredAmcs[v] = incomingConf[v];
+                }
+            });
+            saveAmcCategoriesToStorage();
+            return { ok: true };
+        }
+        return { ok: false, error: result?.message || result?.status || 'Failed to fetch AMC categories', status: result?.status };
+    } catch (err) {
+        return { ok: false, error: err.message || 'Network error' };
+    }
+}
+window.fetchAmcCategories = fetchAmcCategories;
+
+let amcState = {
+    vendor: '',
+    defects: [],
+    loadedHadRows: false,
+    isSaved: false,
+    editingIndex: -1
+};
+
+function openAmcEntry(vendorName) {
+    amcState.vendor = String(vendorName || '').trim().toUpperCase();
+    amcState.defects = [];
+    amcState.loadedHadRows = false;
+    amcState.isSaved = false;
+    amcState.editingIndex = -1;
+
+    pushNavState({ screen: 'amcEntry', vendor: amcState.vendor });
+    hideAllScreens();
+    document.body.classList.add('arrival-report-active');
+
+    const screen = document.getElementById('amcEntryScreen');
+    if (screen) screen.style.display = 'flex';
+
+    const titleEl = document.getElementById('amcEntryScreenTitle');
+    if (titleEl) titleEl.textContent = `${amcState.vendor} — AMC Entry`;
+
+    const rakeSel = document.getElementById('amcRakeSelect');
+    if (rakeSel) rakeSel.value = '';
+    const sseInp = document.getElementById('amcSseInput');
+    if (sseInp) sseInp.value = '';
+    const staffInp = document.getElementById('amcStaffInput');
+    if (staffInp) staffInp.value = '';
+
+    const dateInput = document.getElementById('amcDateInput');
+    if (dateInput) {
+        if (!dateInput._flatpickr && window.flatpickr) {
+            flatpickr(dateInput, {
+                dateFormat: 'd-m-Y',
+                allowInput: true,
+                theme: 'dark',
+                defaultDate: 'today',
+                onChange: [handleAmcContextChange]
+            });
+            dateInput.addEventListener('change', handleAmcContextChange);
+        } else if (dateInput._flatpickr) {
+            dateInput._flatpickr.setDate(new Date(), false);
+        } else {
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            dateInput.value = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}`;
+        }
+    }
+
+    const wrapper = document.getElementById('amcDefectsWrapper');
+    if (wrapper) wrapper.style.display = 'none';
+    const loadStatus = document.getElementById('amcLoadStatus');
+    if (loadStatus) {
+        loadStatus.textContent = 'Select Date & Rake No, then click "Load Details".';
+        loadStatus.style.color = 'var(--text-muted)';
+    }
+    const saveStatus = document.getElementById('amcSaveStatus');
+    if (saveStatus) saveStatus.textContent = '';
+
+    renderAmcDefectsList();
+    if (typeof fetchMaintenanceCategories === 'function') {
+        fetchMaintenanceCategories();
+    }
+    if (typeof fetchAmcCategories === 'function') {
+        fetchAmcCategories();
+    }
+    window.scrollTo(0, 0);
+}
+window.openAmcEntry = openAmcEntry;
+
+function handleAmcContextChange() {
+    amcState.defects = [];
+    amcState.loadedHadRows = false;
+    amcState.isSaved = false;
+    const wrapper = document.getElementById('amcDefectsWrapper');
+    if (wrapper) wrapper.style.display = 'none';
+    const loadStatus = document.getElementById('amcLoadStatus');
+    if (loadStatus) {
+        loadStatus.textContent = 'Click "🔍 Load Details" to load or add defects.';
+        loadStatus.style.color = 'var(--text-muted)';
+    }
+    const saveStatus = document.getElementById('amcSaveStatus');
+    if (saveStatus) saveStatus.textContent = '';
+    renderAmcDefectsList();
+}
+window.handleAmcContextChange = handleAmcContextChange;
+
+async function loadAmcData() {
+    const dateVal = document.getElementById('amcDateInput')?.value.trim() || '';
+    const rakeVal = document.getElementById('amcRakeSelect')?.value.trim() || '';
+    const statusEl = document.getElementById('amcLoadStatus');
+    const btn = document.getElementById('amcLoadBtn');
+    const btnText = btn?.querySelector('span');
+    const spinner = btn?.querySelector('.spinner');
+
+    if (!dateVal || !rakeVal) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Missing Details',
+            text: 'Please select both Date and Rake No (Rake 21 or Rake 15).',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
+        });
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Loading...';
+    if (spinner) spinner.classList.remove('hidden');
+    if (statusEl) {
+        statusEl.textContent = `Checking "AMC data" sheet for ${amcState.vendor} (${rakeVal} on ${dateVal})...`;
+        statusEl.style.color = '#38bdf8';
+    }
+
+    try {
+        const targetUrl = ARRIVAL_REPORT_WEB_APP_URL || OLD_WEB_APP_URL;
+        const url = `${targetUrl}?action=get_amc_data&password=${encodeURIComponent(currentPassword)}&amc=${encodeURIComponent(amcState.vendor)}&date=${encodeURIComponent(dateVal)}&rake=${encodeURIComponent(rakeVal)}`;
+        const response = await fetch(url);
+        const result = await response.json();
+
+        if (result.status === 'unauthorized') {
+            throw new Error('AppsScriptCode.js needs to be updated and redeployed as a New version to support AMC Password (1111) and "AMC data" sheet.');
+        }
+        if (result.status !== 'success') {
+            throw new Error(result.message || 'Could not load AMC details');
+        }
+
+        const sseInput = document.getElementById('amcSseInput');
+        const staffInput = document.getElementById('amcStaffInput');
+        if (result.basic) {
+            if (sseInput && result.basic.SseName) sseInput.value = result.basic.SseName;
+            if (staffInput && result.basic.StaffName) staffInput.value = result.basic.StaffName;
+        }
+
+        amcState.defects = Array.isArray(result.defects) ? result.defects.map(d => ({
+            CoachNo: String(d.CoachNo || '').trim(),
+            MainCategory: String(d.MainCategory || '').trim(),
+            IssueDescription: String(d.IssueDescription || '').trim(),
+            WorkAttended: String(d.WorkAttended || '').trim(),
+            DefectId: String(d.DefectId || '').trim()
+        })) : [];
+        amcState.loadedHadRows = Boolean(result.found && amcState.defects.length > 0);
+        amcState.isSaved = amcState.loadedHadRows;
+
+        renderAmcDefectsList();
+
+        const wrapper = document.getElementById('amcDefectsWrapper');
+        if (wrapper) wrapper.style.display = 'block';
+
+        const rakeLabel = rakeVal === 'IC2021' ? 'Rake 21 (IC2021)' : (rakeVal === 'IC2015' ? 'Rake 15 (IC2015)' : rakeVal);
+        if (statusEl) {
+            if (amcState.defects.length > 0) {
+                statusEl.textContent = `✓ Loaded ${amcState.defects.length} defect(s) for ${amcState.vendor} • ${rakeLabel} on ${dateVal}.`;
+                statusEl.style.color = '#10b981';
+            } else {
+                statusEl.textContent = `No existing AMC details for ${amcState.vendor} • ${rakeLabel} on ${dateVal}. Click "➕ Add Defect" below to enter defects.`;
+                statusEl.style.color = '#fbbf24';
+            }
+        }
+    } catch (err) {
+        if (statusEl) {
+            statusEl.textContent = 'Error: ' + (err.message || 'Network error');
+            statusEl.style.color = '#f87171';
+        }
+        Swal.fire({
+            icon: 'error',
+            title: 'Load Failed',
+            text: err.message || 'Could not load AMC data from Google Sheets.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: '#ef4444'
+        });
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = '🔍 Load Details';
+        if (spinner) spinner.classList.add('hidden');
+    }
+}
+window.loadAmcData = loadAmcData;
+
+function getAmcMainCategoriesList(vendorName) {
+    const vendor = String(vendorName || amcState.vendor || '').trim().toUpperCase();
+    if (vendor && cachedAmcCategories && cachedAmcCategories.configuredAmcs && cachedAmcCategories.configuredAmcs[vendor]) {
+        return [...(cachedAmcCategories.categories[vendor] || [])];
+    }
+    return getDefaultAmcMainCategories();
+}
+
+function populateAmcMainCategoryDropdown(selectedVal = '') {
+    const sel = document.getElementById('amcModalMainCatSelect');
+    const customInp = document.getElementById('amcModalMainCatCustom');
+    if (!sel) return;
+
+    const cats = getAmcMainCategoriesList(amcState.vendor);
+    let html = '<option value="">-- Select Main Category --</option>';
+    let matchedPredefined = false;
+
+    cats.forEach(cat => {
+        const isSel = selectedVal && cat.toLowerCase() === selectedVal.trim().toLowerCase();
+        if (isSel) matchedPredefined = true;
+        html += `<option value="${escapeHtml(cat)}" ${isSel ? 'selected' : ''}>${escapeHtml(cat)}</option>`;
+    });
+
+    const useOther = Boolean(selectedVal && !matchedPredefined);
+    html += `<option value="__OTHER__" ${useOther ? 'selected' : ''}>Other (Enter Category)</option>`;
+    sel.innerHTML = html;
+
+    if (customInp) {
+        if (useOther) {
+            customInp.style.display = 'block';
+            customInp.value = selectedVal;
+        } else {
+            customInp.style.display = 'none';
+            customInp.value = '';
+        }
+    }
+}
+
+function handleAmcModalMainCatChange() {
+    const sel = document.getElementById('amcModalMainCatSelect');
+    const customInp = document.getElementById('amcModalMainCatCustom');
+    if (!sel || !customInp) return;
+    if (sel.value === '__OTHER__') {
+        customInp.style.display = 'block';
+        customInp.focus();
+    } else {
+        customInp.style.display = 'none';
+        customInp.value = '';
+    }
+}
+window.handleAmcModalMainCatChange = handleAmcModalMainCatChange;
+
+function buildAmcCoachOptions(selectedCoach = '') {
+    const coachSel = document.getElementById('amcModalCoachSelect');
+    if (!coachSel) return;
+    const rakeVal = document.getElementById('amcRakeSelect')?.value || amcState.rake || 'IC2021';
+    const coaches = TRAIN_COACHES[rakeVal] || [];
+    const normalizedSel = String(selectedCoach || '').trim();
+
+    let opts = '<option value="">-- Select Coach --</option>';
+    opts += `<option value="All Coach"${normalizedSel.toLowerCase() === 'all coach' ? ' selected' : ''}>All Coach</option>`;
+    coaches.forEach(c => {
+        const isSel = normalizedSel.toLowerCase() === String(c).trim().toLowerCase();
+        opts += `<option value="${escapeHtml(c)}"${isSel ? ' selected' : ''}>${escapeHtml(c.toUpperCase())}</option>`;
+    });
+    if (normalizedSel && normalizedSel.toLowerCase() !== 'all coach' && !coaches.some(c => c.toLowerCase() === normalizedSel.toLowerCase())) {
+        opts += `<option value="${escapeHtml(normalizedSel)}" selected>${escapeHtml(normalizedSel.toUpperCase())}</option>`;
+    }
+    coachSel.innerHTML = opts;
+}
+
+function openAddAmcDefectModal() {
+    amcState.editingIndex = -1;
+    const title = document.getElementById('amcDefectModalTitle');
+    if (title) title.textContent = `Add ${amcState.vendor} Defect`;
+    const saveBtnText = document.querySelector('#amcDefectModalSaveBtn span');
+    if (saveBtnText) saveBtnText.textContent = 'Add Defect';
+
+    buildAmcCoachOptions('');
+    populateAmcMainCategoryDropdown('');
+    const issueInp = document.getElementById('amcModalIssueInput');
+    if (issueInp) issueInp.value = '';
+    const workInp = document.getElementById('amcModalWorkInput');
+    if (workInp) workInp.value = '';
+
+    const modal = document.getElementById('amcDefectModal');
+    if (modal) modal.style.display = 'flex';
+    pushNavState({ modal: 'amcDefect' });
+}
+window.openAddAmcDefectModal = openAddAmcDefectModal;
+
+function openEditAmcDefectModal(idx) {
+    const item = amcState.defects[idx];
+    if (!item) return;
+    amcState.editingIndex = idx;
+
+    const title = document.getElementById('amcDefectModalTitle');
+    if (title) title.textContent = `Edit ${amcState.vendor} Defect #${idx + 1}`;
+    const saveBtnText = document.querySelector('#amcDefectModalSaveBtn span');
+    if (saveBtnText) saveBtnText.textContent = 'Update Defect';
+
+    buildAmcCoachOptions(item.CoachNo || '');
+    populateAmcMainCategoryDropdown(item.MainCategory || '');
+    const issueInp = document.getElementById('amcModalIssueInput');
+    if (issueInp) issueInp.value = item.IssueDescription || '';
+    const workInp = document.getElementById('amcModalWorkInput');
+    if (workInp) workInp.value = item.WorkAttended || '';
+
+    const modal = document.getElementById('amcDefectModal');
+    if (modal) modal.style.display = 'flex';
+    pushNavState({ modal: 'amcDefect' });
+}
+window.openEditAmcDefectModal = openEditAmcDefectModal;
+
+function closeAmcDefectModal(fromBack = false) {
+    const modal = document.getElementById('amcDefectModal');
+    if (modal) modal.style.display = 'none';
+    amcState.editingIndex = -1;
+    if (!fromBack) safelyPopModalHistory();
+}
+window.closeAmcDefectModal = closeAmcDefectModal;
+
+function saveAmcDefectModal() {
+    const coachSel = document.getElementById('amcModalCoachSelect');
+    const catSel = document.getElementById('amcModalMainCatSelect');
+    const customCatInp = document.getElementById('amcModalMainCatCustom');
+    const issueInp = document.getElementById('amcModalIssueInput');
+    const workInp = document.getElementById('amcModalWorkInput');
+    const coachNo = String(coachSel?.value || '').trim();
+    if (!coachNo) {
+        Swal.fire({ icon: 'warning', title: 'Missing Coach Number', text: 'Please select a Coach Number.', background: '#1e293b', color: '#f8fafc' });
+        return;
+    }
+
+    let mainCat = catSel ? catSel.value.trim() : '';
+    if (mainCat === '__OTHER__') {
+        mainCat = customCatInp ? customCatInp.value.trim() : '';
+    }
+    const issueDesc = issueInp ? issueInp.value.trim() : '';
+    const workDesc = workInp ? workInp.value.trim() : '';
+
+    if (!mainCat) {
+        Swal.fire({ icon: 'warning', title: 'Main Category Required', text: 'Please select or enter a Main Category.', background: 'var(--surface)', color: 'var(--text-main)' });
+        return;
+    }
+    if (!issueDesc) {
+        Swal.fire({ icon: 'warning', title: 'Issue Description Required', text: 'Please enter the Issue Description.', background: 'var(--surface)', color: 'var(--text-main)' });
+        return;
+    }
+
+    if (amcState.editingIndex >= 0 && amcState.editingIndex < amcState.defects.length) {
+        const existingId = amcState.defects[amcState.editingIndex].DefectId || '';
+        amcState.defects[amcState.editingIndex] = {
+            CoachNo: coachNo,
+            MainCategory: mainCat,
+            IssueDescription: issueDesc,
+            WorkAttended: workDesc,
+            DefectId: existingId
+        };
+    } else {
+        amcState.defects.push({
+            CoachNo: coachNo,
+            MainCategory: mainCat,
+            IssueDescription: issueDesc,
+            WorkAttended: workDesc,
+            DefectId: `AMC_${Date.now()}_${amcState.defects.length}`
+        });
+    }
+
+    amcState.isSaved = false;
+    renderAmcDefectsList();
+    closeAmcDefectModal(false);
+}
+window.saveAmcDefectModal = saveAmcDefectModal;
+
+function removeAmcDefect(idx) {
+    if (idx < 0 || idx >= amcState.defects.length) return;
+    amcState.defects.splice(idx, 1);
+    amcState.isSaved = false;
+    renderAmcDefectsList();
+}
+window.removeAmcDefect = removeAmcDefect;
+
+function renderAmcDefectsList() {
+    const container = document.getElementById('amcDefectsContainer');
+    const badge = document.getElementById('amcDefectsCountBadge');
+    const count = amcState.defects.length;
+
+    if (badge) {
+        badge.textContent = `${count} defect${count === 1 ? '' : 's'}`;
+    }
+    if (!container) return;
+
+    if (count === 0) {
+        container.innerHTML = `
+            <div style="padding: 1.15rem; text-align: center; color: var(--text-muted); font-size: 0.85rem; border: 1px dashed rgba(148,163,184,0.3); border-radius: 0.6rem;">
+                No defects added yet. Click <strong>"➕ Add Defect"</strong> below to add defect details.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = amcState.defects.map((d, idx) => `
+        <div class="defect-list-item">
+            <div class="defect-item-main" onclick="openEditAmcDefectModal(${idx})" title="Click to edit defect">
+                <div class="defect-item-badges">
+                    <span class="defect-badge-index">#${idx + 1}</span>
+                    <span class="defect-badge-coach">${escapeHtml((d.CoachNo || '-').toUpperCase())}</span>
+                    <span class="defect-badge-cat">${escapeHtml(d.MainCategory || '-')}</span>
+                </div>
+                <div class="defect-item-desc"><strong>Issue:</strong> ${escapeHtml(d.IssueDescription || '-')}</div>
+                ${d.WorkAttended ? `<div class="item-action-taken-box"><strong>Work Attended:</strong> ${escapeHtml(d.WorkAttended)}</div>` : ''}
+            </div>
+            <div class="defect-item-actions">
+                <button type="button" class="defect-action-btn edit" onclick="openEditAmcDefectModal(${idx})" title="Edit defect">✏️</button>
+                <button type="button" class="defect-action-btn remove remove-btn" onclick="removeAmcDefect(${idx})" title="Remove defect">✕</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+async function saveAmcData() {
+    const dateVal = document.getElementById('amcDateInput')?.value.trim() || '';
+    const rakeVal = document.getElementById('amcRakeSelect')?.value.trim() || '';
+    const sseVal = document.getElementById('amcSseInput')?.value.trim() || '';
+    const staffVal = document.getElementById('amcStaffInput')?.value.trim() || '';
+    const saveStatus = document.getElementById('amcSaveStatus');
+    const btn = document.getElementById('amcSaveBtn');
+    const btnText = btn?.querySelector('span');
+    const spinner = btn?.querySelector('.spinner');
+
+    if (!dateVal || !rakeVal) {
+        Swal.fire({ icon: 'warning', title: 'Missing Details', text: 'Please select Date and Rake No.', background: 'var(--surface)', color: 'var(--text-main)' });
+        return;
+    }
+    if (!sseVal || !staffVal) {
+        Swal.fire({ icon: 'warning', title: 'Names Required', text: 'Please enter both SSE Name and Staff Name before saving.', background: 'var(--surface)', color: 'var(--text-main)' });
+        return;
+    }
+    if (amcState.defects.length === 0 && !amcState.loadedHadRows) {
+        Swal.fire({ icon: 'warning', title: 'No Defects Added', text: 'Please add at least one defect before saving.', background: 'var(--surface)', color: 'var(--text-main)' });
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Saving to "AMC data"...';
+    if (spinner) spinner.classList.remove('hidden');
+    if (saveStatus) {
+        saveStatus.textContent = 'Saving AMC details to Google Sheet ("AMC data")...';
+        saveStatus.style.color = '#38bdf8';
+    }
+
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+    const payload = {
+        action: 'save_amc_data',
+        password: currentPassword,
+        basic: {
+            AMC: amcState.vendor,
+            Date: dateVal,
+            RakeNo: rakeVal,
+            SseName: sseVal,
+            StaffName: staffVal,
+            Timestamp: timestamp
+        },
+        defects: amcState.defects
+    };
+
+    try {
+        const targetUrl = ARRIVAL_REPORT_WEB_APP_URL || OLD_WEB_APP_URL;
+        const response = await fetch(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+
+        if (result.status === 'unauthorized') {
+            throw new Error('AppsScriptCode.js needs to be updated and redeployed as a New version to save "AMC data".');
+        }
+        if (result.status !== 'success') {
+            throw new Error(result.message || 'Save failed');
+        }
+
+        amcState.isSaved = true;
+        amcState.loadedHadRows = amcState.defects.length > 0;
+
+        if (saveStatus) {
+            saveStatus.textContent = `✓ ${result.message}`;
+            saveStatus.style.color = '#10b981';
+        }
+        Swal.fire({
+            icon: 'success',
+            title: 'AMC Data Saved!',
+            text: result.message || 'All details updated in "AMC data" sheet.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: '#10b981'
+        });
+    } catch (err) {
+        if (saveStatus) {
+            saveStatus.textContent = 'Save failed: ' + (err.message || 'Network error');
+            saveStatus.style.color = '#f87171';
+        }
+        Swal.fire({
+            icon: 'error',
+            title: 'Save Failed',
+            text: err.message || 'Could not save AMC data to Google Sheets.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: '#ef4444'
+        });
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = '💾 Save All Details to Sheet';
+        if (spinner) spinner.classList.add('hidden');
+    }
+}
+window.saveAmcData = saveAmcData;
+
+// ============================================================================
+// AMC SETTINGS SECTION (Per-AMC Main Category Management)
+// ============================================================================
+let amcSettingsState = {
+    selectedVendor: '',
+    drafts: {},
+    dirtyVendors: {}
+};
+
+async function openAmcSettings() {
+    pushNavState({ screen: 'amcSettings' });
+    hideAllScreens();
+    document.body.classList.add('arrival-report-active');
+
+    const screen = document.getElementById('amcSettingsScreen');
+    if (screen) screen.style.display = 'flex';
+
+    amcSettingsState = {
+        selectedVendor: '',
+        drafts: {},
+        dirtyVendors: {}
+    };
+
+    const vendorSel = document.getElementById('amcSettingsVendorSelect');
+    if (vendorSel) vendorSel.value = '';
+    const catSec = document.getElementById('amcSettingsCategoriesSection');
+    if (catSec) catSec.style.display = 'none';
+
+    const loadStatus = document.getElementById('amcSettingsLoadStatus');
+    if (loadStatus) {
+        loadStatus.textContent = 'Syncing saved AMC Main Categories from Google Sheet...';
+        loadStatus.style.color = '#38bdf8';
+    }
+    window.scrollTo(0, 0);
+
+    const syncRes = await fetchAmcCategories();
+    if (loadStatus) {
+        if (syncRes.ok) {
+            loadStatus.textContent = 'Select an AMC Name to view, add, or remove its Main Category dropdown options.';
+            loadStatus.style.color = 'var(--text-muted)';
+        } else if (syncRes.status === 'unauthorized') {
+            loadStatus.textContent = 'Note: Redeploy AppsScriptCode.js (New version) to sync "AMC Categories" with Google Sheet.';
+            loadStatus.style.color = '#fbbf24';
+        } else {
+            loadStatus.textContent = 'Select an AMC Name below to manage its Main Category options.';
+            loadStatus.style.color = 'var(--text-muted)';
+        }
+    }
+
+    if (amcSettingsState.selectedVendor && !amcSettingsState.dirtyVendors[amcSettingsState.selectedVendor]) {
+        amcSettingsState.drafts[amcSettingsState.selectedVendor] = getAmcMainCategoriesList(amcSettingsState.selectedVendor);
+        renderAmcSettingsCategories();
+    }
+}
+window.openAmcSettings = openAmcSettings;
+
+function handleAmcSettingsVendorChange() {
+    const vendorSel = document.getElementById('amcSettingsVendorSelect');
+    const vendor = String(vendorSel?.value || '').trim().toUpperCase();
+    amcSettingsState.selectedVendor = vendor;
+
+    const catSec = document.getElementById('amcSettingsCategoriesSection');
+    if (!vendor) {
+        if (catSec) catSec.style.display = 'none';
+        return;
+    }
+
+    if (!Array.isArray(amcSettingsState.drafts[vendor])) {
+        amcSettingsState.drafts[vendor] = getAmcMainCategoriesList(vendor);
+    }
+    if (catSec) catSec.style.display = 'block';
+    const newInp = document.getElementById('amcSettingsNewCatInput');
+    if (newInp) newInp.value = '';
+    renderAmcSettingsCategories();
+}
+window.handleAmcSettingsVendorChange = handleAmcSettingsVendorChange;
+
+function renderAmcSettingsCategories() {
+    const vendor = amcSettingsState.selectedVendor;
+    if (!vendor) return;
+
+    const items = amcSettingsState.drafts[vendor] || [];
+    const titleEl = document.getElementById('amcSettingsCategoryTitle');
+    const countEl = document.getElementById('amcSettingsCountBadge');
+    const listEl = document.getElementById('amcSettingsCategoriesList');
+    const statusEl = document.getElementById('amcSettingsSaveStatus');
+
+    if (titleEl) titleEl.textContent = `${vendor} — Main Categories`;
+    if (countEl) countEl.textContent = `${items.length} ${items.length === 1 ? 'option' : 'options'}`;
+
+    if (listEl) {
+        if (items.length === 0) {
+            listEl.innerHTML = `<div class="settings-empty-notice">No Main Categories configured for ${escapeHtml(vendor)}. Type above and click "+ Add" to create one.</div>`;
+        } else {
+            listEl.innerHTML = items.map((item, idx) => `
+                <div class="settings-item-row" data-index="${idx}">
+                    <span class="settings-item-index">${idx + 1}.</span>
+                    <span class="settings-item-name">${escapeHtml(item)}</span>
+                    <div class="settings-item-actions">
+                        <button type="button" class="item-action-btn edit-btn" title="Edit option" onclick="editAmcSettingsCategory(${idx})">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                            </svg>
+                        </button>
+                        <button type="button" class="item-action-btn delete-btn" title="Remove option" onclick="removeAmcSettingsCategory(${idx})">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                <line x1="10" y1="11" x2="10" y2="17"/>
+                                <line x1="14" y1="11" x2="14" y2="17"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+    }
+
+    if (statusEl) {
+        if (amcSettingsState.dirtyVendors[vendor]) {
+            statusEl.innerHTML = `<span style="color: #fbbf24; font-weight: 600;">● Unsaved changes for ${escapeHtml(vendor)} — click Save to update Google Sheet</span>`;
+        } else {
+            statusEl.innerHTML = `<span style="color: var(--text-muted);">Synced for ${escapeHtml(vendor)} ("AMC Categories" sheet)</span>`;
+        }
+    }
+}
+
+function addAmcSettingsCategory() {
+    const vendor = amcSettingsState.selectedVendor;
+    if (!vendor) {
+        Swal.fire({ icon: 'warning', title: 'Select AMC First', text: 'Please select an AMC Name first.', background: 'var(--surface)', color: 'var(--text-main)' });
+        return;
+    }
+
+    const inputEl = document.getElementById('amcSettingsNewCatInput');
+    const val = String(inputEl?.value || '').trim();
+    if (!val) {
+        Swal.fire({ icon: 'warning', title: 'Empty Field', text: 'Please enter a Main Category name.', background: 'var(--surface)', color: 'var(--text-main)', confirmButtonColor: '#f59e0b' });
+        return;
+    }
+
+    if (!Array.isArray(amcSettingsState.drafts[vendor])) {
+        amcSettingsState.drafts[vendor] = getAmcMainCategoriesList(vendor);
+    }
+    const list = amcSettingsState.drafts[vendor];
+    if (list.some(item => item.trim().toLowerCase() === val.toLowerCase())) {
+        Swal.fire({ icon: 'info', title: 'Already Exists', text: `"${val}" is already listed for ${vendor}.`, background: 'var(--surface)', color: 'var(--text-main)', confirmButtonColor: '#f59e0b' });
+        return;
+    }
+
+    list.push(val);
+    amcSettingsState.dirtyVendors[vendor] = true;
+    if (inputEl) inputEl.value = '';
+    renderAmcSettingsCategories();
+}
+window.addAmcSettingsCategory = addAmcSettingsCategory;
+
+async function editAmcSettingsCategory(idx) {
+    const vendor = amcSettingsState.selectedVendor;
+    const list = amcSettingsState.drafts[vendor] || [];
+    if (!vendor || idx < 0 || idx >= list.length) return;
+
+    const currentText = list[idx];
+    const { value: updatedText } = await Swal.fire({
+        title: `Edit ${vendor} Main Category`,
+        input: 'text',
+        inputValue: currentText,
+        inputPlaceholder: 'Enter updated category name',
+        showCancelButton: true,
+        confirmButtonText: 'Update',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#f59e0b',
+        background: 'var(--surface)',
+        color: 'var(--text-main)',
+        inputValidator: (value) => {
+            if (!value || !value.trim()) return 'Category name cannot be empty';
+        }
+    });
+
+    if (updatedText && updatedText.trim() && updatedText.trim() !== currentText) {
+        const trimmed = updatedText.trim();
+        if (list.some((item, i) => i !== idx && item.trim().toLowerCase() === trimmed.toLowerCase())) {
+            Swal.fire({ icon: 'warning', title: 'Duplicate', text: `"${trimmed}" already exists for ${vendor}.`, background: 'var(--surface)', color: 'var(--text-main)', confirmButtonColor: '#f59e0b' });
+            return;
+        }
+        list[idx] = trimmed;
+        amcSettingsState.dirtyVendors[vendor] = true;
+        renderAmcSettingsCategories();
+    }
+}
+window.editAmcSettingsCategory = editAmcSettingsCategory;
+
+async function removeAmcSettingsCategory(idx) {
+    const vendor = amcSettingsState.selectedVendor;
+    const list = amcSettingsState.drafts[vendor] || [];
+    if (!vendor || idx < 0 || idx >= list.length) return;
+
+    const currentText = list[idx];
+    const result = await Swal.fire({
+        title: 'Remove Option?',
+        html: `Remove <strong>"${escapeHtml(currentText)}"</strong> from <strong>${escapeHtml(vendor)}</strong>?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Remove',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#ef4444',
+        background: 'var(--surface)',
+        color: 'var(--text-main)'
+    });
+
+    if (result.isConfirmed) {
+        list.splice(idx, 1);
+        amcSettingsState.dirtyVendors[vendor] = true;
+        renderAmcSettingsCategories();
+    }
+}
+window.removeAmcSettingsCategory = removeAmcSettingsCategory;
+
+async function saveAmcSettingsCategories() {
+    const vendor = amcSettingsState.selectedVendor;
+    if (!vendor) return;
+
+    const list = amcSettingsState.drafts[vendor] || [];
+    const btn = document.getElementById('amcSettingsSaveBtn');
+    const btnText = btn?.querySelector('span');
+    const spinner = btn?.querySelector('.spinner');
+    const statusEl = document.getElementById('amcSettingsSaveStatus');
+
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Saving to Sheet...';
+    if (spinner) spinner.classList.remove('hidden');
+    if (statusEl) {
+        statusEl.innerHTML = `<span style="color: #38bdf8;">Saving ${escapeHtml(vendor)} categories to "AMC Categories" sheet...</span>`;
+    }
+
+    try {
+        const targetUrl = ARRIVAL_REPORT_WEB_APP_URL || OLD_WEB_APP_URL;
+        const response = await fetch(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                action: 'save_amc_categories',
+                password: currentPassword,
+                amc: vendor,
+                categories: list
+            })
+        });
+        const result = await response.json();
+
+        if (result.status === 'unauthorized') {
+            throw new Error('AppsScriptCode.js needs to be updated and redeployed as a New version to save "AMC Categories".');
+        }
+        if (result.status !== 'success') {
+            throw new Error(result.message || 'Save failed');
+        }
+
+        cachedAmcCategories.categories[vendor] = [...list];
+        cachedAmcCategories.configuredAmcs[vendor] = true;
+        saveAmcCategoriesToStorage();
+        amcSettingsState.dirtyVendors[vendor] = false;
+        renderAmcSettingsCategories();
+
+        Swal.fire({
+            icon: 'success',
+            title: 'Categories Saved!',
+            text: result.message || `Updated Main Categories for ${vendor}.`,
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: '#10b981'
+        });
+    } catch (err) {
+        if (statusEl) {
+            statusEl.innerHTML = `<span style="color: #f87171;">Save failed: ${escapeHtml(err.message || 'Network error')}</span>`;
+        }
+        Swal.fire({
+            icon: 'error',
+            title: 'Save Failed',
+            text: err.message || 'Could not save AMC Main Categories to Google Sheets.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: '#ef4444'
+        });
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = 'Save Main Categories to Sheet';
+        if (spinner) spinner.classList.add('hidden');
+    }
+}
+window.saveAmcSettingsCategories = saveAmcSettingsCategories;

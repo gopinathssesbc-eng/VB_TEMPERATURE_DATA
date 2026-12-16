@@ -22,6 +22,26 @@ function checkSettingsPassword(providedPassword) {
   return String(providedPassword).trim() === String(actualPassword).trim();
 }
 
+function checkAmcPassword(providedPassword) {
+  const provided = String(providedPassword || "").trim();
+  if (!provided) return false;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const passSheet = getSheetCaseInsensitive(ss, "pass");
+  let expected = "1111";
+  if (passSheet) {
+    const a4Val = String(passSheet.getRange("A4").getValue() || "").trim();
+    if (a4Val) expected = a4Val;
+  }
+  return provided === expected;
+}
+
+function normalizeAmcRakeKey(val) {
+  const s = String(val || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (s === "RAKE21" || s === "21" || s === "IC2021") return "IC2021";
+  if (s === "RAKE15" || s === "15" || s === "IC2015") return "IC2015";
+  return s;
+}
+
 function getSheetCaseInsensitive(ss, targetName) {
   let sheet = ss.getSheetByName(targetName);
   if (!sheet) {
@@ -494,8 +514,152 @@ function doGet(e) {
   }
 
   const providedPassword = (e && e.parameter) ? e.parameter.password : "";
+  const isMainAuth = checkPassword(providedPassword);
+  const isAmcAuth = !isMainAuth && checkAmcPassword(providedPassword);
 
-  if (!checkPassword(providedPassword)) {
+  if (e && e.parameter && e.parameter.action === "verify_login") {
+    if (isMainAuth) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", role: "main" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    if (isAmcAuth) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", role: "amc" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: "Incorrect password" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // Backward-compatible login call when password=1111 is sent without action param
+  if (isAmcAuth && (!e.parameter.action || e.parameter.action === "") && e.parameter.train === "IC2021") {
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", role: "amc", data: [] }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // =========================================================================
+  // AMC DATA GET: Load existing AMC defects from "AMC data" sheet
+  // =========================================================================
+  if (e && e.parameter && e.parameter.action === "get_amc_data") {
+    if (!isMainAuth && !isAmcAuth) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: "Incorrect password" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const queryAmc = String(e.parameter.amc || "").trim().toUpperCase();
+    const queryDate = formatDateCell(e.parameter.date, ss);
+    const queryRakeRaw = String(e.parameter.rake || "").trim();
+    const queryRakeKey = normalizeAmcRakeKey(queryRakeRaw);
+
+    let found = false;
+    const basic = { AMC: queryAmc, Date: queryDate, RakeNo: queryRakeRaw, SseName: "", StaffName: "" };
+    const defects = [];
+
+    const sheet = getSheetCaseInsensitive(ss, "AMC data");
+    if (sheet) {
+      const data = sheet.getDataRange().getValues();
+      const displayData = sheet.getDataRange().getDisplayValues();
+      if (data.length > 1) {
+        const headers = data[0].map(h => String(h || "").trim().toLowerCase());
+        const amcIdx = headers.findIndex(h => h === "amc" || h.includes("amc"));
+        const dateIdx = headers.findIndex(h => h === "date");
+        const rakeIdx = headers.findIndex(h => h.includes("rake"));
+        const sseIdx = headers.findIndex(h => h.includes("sse"));
+        const staffIdx = headers.findIndex(h => h.includes("staff"));
+        const coachIdx = headers.findIndex(h => h.includes("coach"));
+        const catIdx = headers.findIndex(h => h.includes("main") || h.includes("category"));
+        const issueIdx = headers.findIndex(h => h.includes("issue"));
+        const workIdx = headers.findIndex(h => h.includes("work") || h.includes("attended"));
+        const idIdx = headers.findIndex(h => h.includes("defect id") || h === "id");
+
+        for (let i = 1; i < data.length; i++) {
+          const row = data[i];
+          const disp = displayData[i] || [];
+          const rowAmc = String((amcIdx !== -1 ? (disp[amcIdx] || row[amcIdx]) : "") || "").trim().toUpperCase();
+          const rowDate = (dateIdx !== -1 && disp[dateIdx] ? formatDateCell(disp[dateIdx], ss) : "") || (dateIdx !== -1 ? formatDateCell(row[dateIdx], ss) : "");
+          const rowRake = String((rakeIdx !== -1 ? (disp[rakeIdx] || row[rakeIdx]) : "") || "").trim();
+
+          if (rowAmc === queryAmc && rowDate === queryDate && normalizeAmcRakeKey(rowRake) === queryRakeKey) {
+            found = true;
+            const sseVal = sseIdx !== -1 ? String(disp[sseIdx] || row[sseIdx] || "").trim() : "";
+            const staffVal = staffIdx !== -1 ? String(disp[staffIdx] || row[staffIdx] || "").trim() : "";
+            if (!basic.SseName && sseVal) basic.SseName = sseVal;
+            if (!basic.StaffName && staffVal) basic.StaffName = staffVal;
+
+            const coachNo = coachIdx !== -1 ? String(disp[coachIdx] || row[coachIdx] || "").trim() : "";
+            const mainCat = catIdx !== -1 ? String(disp[catIdx] || row[catIdx] || "").trim() : "";
+            const issueDesc = issueIdx !== -1 ? String(disp[issueIdx] || row[issueIdx] || "").trim() : "";
+            const workDesc = workIdx !== -1 ? String(disp[workIdx] || row[workIdx] || "").trim() : "";
+            const defectId = idIdx !== -1 ? String(disp[idIdx] || row[idIdx] || "").trim() : ("AMC_" + (i + 1));
+
+            if (coachNo || mainCat || issueDesc || workDesc) {
+              defects.push({
+                CoachNo: coachNo,
+                MainCategory: mainCat,
+                IssueDescription: issueDesc,
+                WorkAttended: workDesc,
+                DefectId: defectId,
+                RowNumber: i + 1
+              });
+            }
+          }
+        }
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "success",
+      found: found,
+      basic: basic,
+      defects: defects
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // =========================================================================
+  // AMC CATEGORIES GET: Load main categories per AMC ("AMC Categories" sheet)
+  // =========================================================================
+  if (e && e.parameter && e.parameter.action === "get_amc_categories") {
+    if (!isMainAuth && !isAmcAuth) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: "Incorrect password" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getSheetCaseInsensitive(ss, "AMC Categories");
+    const categoriesByAmc = { MEDHA: [], KB: [], AMIT: [] };
+    const configuredAmcs = { MEDHA: false, KB: false, AMIT: false };
+
+    if (sheet && sheet.getLastRow() > 1) {
+      const data = sheet.getDataRange().getValues();
+      const displayData = sheet.getDataRange().getDisplayValues();
+      const headers = data[0].map(h => String(h || "").trim().toLowerCase());
+      const amcIdx = headers.findIndex(h => h === "amc" || h.includes("amc"));
+      const catIdx = headers.findIndex(h => h.includes("main") || h.includes("category"));
+
+      if (amcIdx !== -1 && catIdx !== -1) {
+        for (let i = 1; i < data.length; i++) {
+          const row = data[i];
+          const disp = displayData[i] || [];
+          const amcVal = String(disp[amcIdx] || row[amcIdx] || "").trim().toUpperCase();
+          const catVal = String(disp[catIdx] || row[catIdx] || "").trim();
+          if (!amcVal) continue;
+          if (!categoriesByAmc[amcVal]) categoriesByAmc[amcVal] = [];
+          configuredAmcs[amcVal] = true;
+          if (catVal && !categoriesByAmc[amcVal].some(c => c.toLowerCase() === catVal.toLowerCase())) {
+            categoriesByAmc[amcVal].push(catVal);
+          }
+        }
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "success",
+      categories: categoriesByAmc,
+      configuredAmcs: configuredAmcs
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (!isMainAuth) {
     return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: "Incorrect password" }))
       .setMimeType(ContentService.MimeType.JSON);
   }
@@ -1156,12 +1320,203 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
-    if (!checkPassword(request.password)) {
+    const isMainPostAuth = checkPassword(request.password);
+    const isAmcPostAuth = !isMainPostAuth && checkAmcPassword(request.password);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // =========================================================================
+    // AMC DATA SAVE: Sync AMC defects to "AMC data" sheet (accessible via 1111 or main password)
+    // =========================================================================
+    if (request.action === "save_amc_data") {
+      if (!isMainPostAuth && !isAmcPostAuth) {
+        return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: "Incorrect password" }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      const basic = request.basic || {};
+      const amcStr = String(basic.AMC || "").trim().toUpperCase();
+      const dateStr = formatDateCell(basic.Date, ss);
+      const rakeStr = String(basic.RakeNo || "").trim();
+      const rakeKey = normalizeAmcRakeKey(rakeStr);
+      const sseStr = String(basic.SseName || "").trim();
+      const staffStr = String(basic.StaffName || "").trim();
+      const timestamp = String(basic.Timestamp || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss"));
+
+      if (!amcStr || !dateStr || !rakeStr) {
+        return ContentService.createTextOutput(JSON.stringify({
+          status: "error",
+          message: "AMC, Date, and Rake No are required"
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      const rawDefects = Array.isArray(request.defects) ? request.defects : [];
+      const defects = rawDefects.filter(d => {
+        if (!d) return false;
+        return Boolean(String(d.CoachNo || "").trim() || String(d.MainCategory || "").trim() || String(d.IssueDescription || "").trim() || String(d.WorkAttended || "").trim());
+      });
+
+      let sheet = getSheetCaseInsensitive(ss, "AMC data");
+      const requiredHeaders = [
+        "Timestamp", "AMC", "Date", "Rake No", "SSE Name", "Staff Name",
+        "Coach No", "Main Category", "Issue Description", "Work Attended Description", "Defect Id"
+      ];
+      if (!sheet) {
+        sheet = ss.insertSheet("AMC data");
+        sheet.appendRow(requiredHeaders);
+        sheet.getRange(1, 1, 1, requiredHeaders.length).setFontWeight("bold");
+        sheet.setFrozenRows(1);
+        SpreadsheetApp.flush();
+      } else if (sheet.getLastRow() === 0) {
+        sheet.appendRow(requiredHeaders);
+        sheet.getRange(1, 1, 1, requiredHeaders.length).setFontWeight("bold");
+        sheet.setFrozenRows(1);
+        SpreadsheetApp.flush();
+      } else {
+        const existingCols = Math.max(sheet.getLastColumn(), 1);
+        const existingHeaders = sheet.getRange(1, 1, 1, existingCols).getValues()[0].map(h => String(h || "").trim().toLowerCase());
+        if (!existingHeaders.some(h => h.includes("coach"))) {
+          const newCol = existingCols + 1;
+          sheet.getRange(1, newCol).setValue("Coach No").setFontWeight("bold");
+          SpreadsheetApp.flush();
+        }
+      }
+
+      // Delete existing rows matching (AMC, Date, Rake No)
+      const fullData = sheet.getDataRange().getValues();
+      const fullDisplay = sheet.getDataRange().getDisplayValues();
+      if (fullData.length > 1) {
+        const sHeaders = fullData[0].map(h => String(h || "").trim().toLowerCase());
+        const amcIdx = sHeaders.findIndex(h => h === "amc" || h.includes("amc"));
+        const dateIdx = sHeaders.findIndex(h => h === "date");
+        const rakeIdx = sHeaders.findIndex(h => h.includes("rake"));
+        if (amcIdx !== -1 && dateIdx !== -1 && rakeIdx !== -1) {
+          for (let i = fullData.length - 1; i >= 1; i--) {
+            const rowAmc = String(fullDisplay[i][amcIdx] || fullData[i][amcIdx] || "").trim().toUpperCase();
+            const rowDate = (fullDisplay[i][dateIdx] ? formatDateCell(fullDisplay[i][dateIdx], ss) : "") || formatDateCell(fullData[i][dateIdx], ss);
+            const rowRake = String(fullDisplay[i][rakeIdx] || fullData[i][rakeIdx] || "").trim();
+            if (rowAmc === amcStr && rowDate === dateStr && normalizeAmcRakeKey(rowRake) === rakeKey) {
+              sheet.deleteRow(i + 1);
+            }
+          }
+        }
+      }
+
+      // Append updated rows cleanly
+      const finalHeaders = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0].map(h => String(h || "").trim().toLowerCase());
+      defects.forEach((d, idx) => {
+        const genId = d.DefectId || ("AMC_" + new Date().getTime() + "_" + idx);
+        const row = new Array(finalHeaders.length).fill("");
+        finalHeaders.forEach((h, col) => {
+          if (h.includes("time")) row[col] = timestamp;
+          else if (h === "amc" || h.includes("amc")) row[col] = amcStr;
+          else if (h === "date") row[col] = dateStr;
+          else if (h.includes("rake")) row[col] = rakeStr;
+          else if (h.includes("sse")) row[col] = sseStr;
+          else if (h.includes("staff")) row[col] = staffStr;
+          else if (h.includes("coach")) row[col] = String(d.CoachNo || "").trim();
+          else if (h.includes("main") || h.includes("category")) row[col] = String(d.MainCategory || "").trim();
+          else if (h.includes("issue")) row[col] = String(d.IssueDescription || "").trim();
+          else if (h.includes("work") || h.includes("attended")) row[col] = String(d.WorkAttended || "").trim();
+          else if (h.includes("defect id") || h === "id") row[col] = genId;
+        });
+        sheet.appendRow(row);
+      });
+      SpreadsheetApp.flush();
+
+      return ContentService.createTextOutput(JSON.stringify({
+        status: "success",
+        message: defects.length > 0
+          ? `Saved ${defects.length} defect(s) to "AMC data" for ${amcStr} (${rakeStr} on ${dateStr})`
+          : `Cleared existing records in "AMC data" for ${amcStr} (${rakeStr} on ${dateStr})`,
+        count: defects.length
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // =========================================================================
+    // AMC CATEGORIES SAVE: Save main categories per AMC to "AMC Categories" sheet
+    // =========================================================================
+    if (request.action === "save_amc_categories") {
+      if (!isMainPostAuth && !isAmcPostAuth) {
+        return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: "Incorrect password" }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      const amcStr = String(request.amc || "").trim().toUpperCase();
+      if (!amcStr) {
+        return ContentService.createTextOutput(JSON.stringify({
+          status: "error",
+          message: "AMC name is required"
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      const rawCats = Array.isArray(request.categories) ? request.categories : [];
+      const cleanCats = [];
+      rawCats.forEach(c => {
+        const val = String(c || "").trim();
+        if (val && !cleanCats.some(x => x.toLowerCase() === val.toLowerCase())) {
+          cleanCats.push(val);
+        }
+      });
+
+      const timestamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+      let sheet = getSheetCaseInsensitive(ss, "AMC Categories");
+      const requiredHeaders = ["Timestamp", "AMC", "Main Category"];
+      if (!sheet) {
+        sheet = ss.insertSheet("AMC Categories");
+        sheet.appendRow(requiredHeaders);
+        sheet.getRange(1, 1, 1, requiredHeaders.length).setFontWeight("bold");
+        sheet.setFrozenRows(1);
+        SpreadsheetApp.flush();
+      } else if (sheet.getLastRow() === 0) {
+        sheet.appendRow(requiredHeaders);
+        sheet.getRange(1, 1, 1, requiredHeaders.length).setFontWeight("bold");
+        sheet.setFrozenRows(1);
+        SpreadsheetApp.flush();
+      }
+
+      // Delete existing rows for this AMC
+      const fullData = sheet.getDataRange().getValues();
+      const fullDisplay = sheet.getDataRange().getDisplayValues();
+      if (fullData.length > 1) {
+        const sHeaders = fullData[0].map(h => String(h || "").trim().toLowerCase());
+        const amcIdx = sHeaders.findIndex(h => h === "amc" || h.includes("amc"));
+        if (amcIdx !== -1) {
+          for (let i = fullData.length - 1; i >= 1; i--) {
+            const rowAmc = String(fullDisplay[i][amcIdx] || fullData[i][amcIdx] || "").trim().toUpperCase();
+            if (rowAmc === amcStr) {
+              sheet.deleteRow(i + 1);
+            }
+          }
+        }
+      }
+
+      // Append updated rows for this AMC
+      const finalHeaders = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0].map(h => String(h || "").trim().toLowerCase());
+      if (cleanCats.length > 0) {
+        cleanCats.forEach(cat => {
+          const row = new Array(finalHeaders.length).fill("");
+          finalHeaders.forEach((h, col) => {
+            if (h.includes("time")) row[col] = timestamp;
+            else if (h === "amc" || h.includes("amc")) row[col] = amcStr;
+            else if (h.includes("main") || h.includes("category")) row[col] = cat;
+          });
+          sheet.appendRow(row);
+        });
+      }
+      SpreadsheetApp.flush();
+
+      return ContentService.createTextOutput(JSON.stringify({
+        status: "success",
+        message: `Saved ${cleanCats.length} main categor${cleanCats.length === 1 ? 'y' : 'ies'} for ${amcStr}`,
+        amc: amcStr,
+        categories: cleanCats
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (!isMainPostAuth) {
       return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: "Incorrect password" }))
         .setMimeType(ContentService.MimeType.JSON);
     }
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
 
     // =========================================================================
     // 1. SAVE ARRIVAL REPORT: Sync 3 sheets ("Arrival Report", "Rail Madad", "Detentions")
