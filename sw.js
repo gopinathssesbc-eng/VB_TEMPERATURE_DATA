@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vb-escorting-v6.5';
+const CACHE_NAME = 'vb-escorting-v6.6';
 
 const STATIC_ASSETS = [
     './',
