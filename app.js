@@ -10664,7 +10664,8 @@ let lnState = {
     renderedGroups: [],
     groupRowsCache: {},
     expandedGroupKeys: {},
-    selectedGroupKeys: {}
+    selectedGroupKeys: {},
+    coachIndications: {}
 };
 
 function openLocoNetFaults() {
@@ -10853,6 +10854,9 @@ async function loadLocoNetFaults(forceSyncFromLocoNet = false) {
         }
 
         lnState.meta = result.meta || {};
+        lnState.coachIndications = (result.coachIndications && typeof result.coachIndications === 'object')
+            ? result.coachIndications
+            : (lnState.meta.coachIndications && typeof lnState.meta.coachIndications === 'object' ? lnState.meta.coachIndications : {});
         lnState.allSummary = Array.isArray(result.summary) ? result.summary : [];
         lnState.allRows = Array.isArray(result.rows) ? result.rows : [];
         lnState.selectedModule = 'ALL';
@@ -10919,12 +10923,32 @@ function syncLocoNetFaultsNow() {
 }
 window.syncLocoNetFaultsNow = syncLocoNetFaultsNow;
 
+function getLnCoachIndication(coachNo, explicitIndication) {
+    const exp = String(explicitIndication || '').trim().toUpperCase();
+    if (exp) return exp;
+    const cleanCoach = String(coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
+    if (!cleanCoach || cleanCoach === '-') return '';
+    const map = lnState.coachIndications || {};
+    return String(map[cleanCoach] || '').trim().toUpperCase();
+}
+
+function formatLnCoachBadge(coachNo, coachType, explicitIndication, typeSep = ' ') {
+    const cleanCoach = String(coachNo || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
+    const ind = getLnCoachIndication(cleanCoach, explicitIndication);
+    const cleanType = String(coachType || '').trim();
+    const base = ind
+        ? (cleanCoach ? `${ind} - ${cleanCoach}` : ind)
+        : (cleanCoach || '-');
+    return cleanType ? `${base}${typeSep}(${cleanType})` : base;
+}
+
 function matchesLnFaultSearch(s, query) {
     if (!query) return true;
     const hay = [
         s.faultCode,
         s.faultDescription,
         s.coachNo,
+        getLnCoachIndication(s.coachNo, s.coachIndication),
         s.coachType,
         s.moduleName,
         s.basicUnit,
@@ -11361,6 +11385,7 @@ async function generateSelectedLocoNetFaultsPdf() {
                     tsMs: tsMs,
                     seq: allInstances.length,
                     coachNo: f.coachNo || s.coachNo || '-',
+                    coachIndication: getLnCoachIndication(f.coachNo || s.coachNo, s.coachIndication),
                     coachType: f.coachType || s.coachType || '',
                     moduleName: f.moduleName || s.moduleName || '-',
                     basicUnit: f.basicUnit || s.basicUnit || '-',
@@ -11457,7 +11482,7 @@ async function generateSelectedLocoNetFaultsPdf() {
 
         const tableRows = selectedFaults.map((s, i) => [
             String(i + 1),
-            cleanStr(`${s.coachNo || '-'}${s.coachType ? '\n(' + s.coachType + ')' : ''}`),
+            cleanStr(formatLnCoachBadge(s.coachNo, s.coachType, s.coachIndication, '\n')),
             cleanStr(`${s.moduleName || '-'}\n${s.basicUnit || '-'}`),
             cleanStr(`[${s.faultCode || '-'}] ${s.faultDescription || '-'}`),
             `${Number(s.count || 0).toLocaleString()}x`,
@@ -11516,7 +11541,7 @@ async function generateSelectedLocoNetFaultsPdf() {
             const instanceRows = allInstances.map((inst, idx) => [
                 String(idx + 1),
                 cleanStr(inst.timestamp),
-                cleanStr(`${inst.coachNo || '-'}${inst.coachType ? '\n(' + inst.coachType + ')' : ''}`),
+                cleanStr(formatLnCoachBadge(inst.coachNo, inst.coachType, inst.coachIndication, '\n')),
                 cleanStr(`${inst.moduleName || '-'}\n${inst.basicUnit || '-'}`),
                 cleanStr(`[${inst.faultCode || '-'}] ${inst.faultDescription || '-'}`),
                 cleanStr(inst.location || '-')
@@ -11622,7 +11647,7 @@ function renderLocoNetSummaryList() {
                 <div class="defect-item-badges">
                     <input type="checkbox" class="ln-fault-chk" ${isSelected ? 'checked' : ''} title="Select fault for PDF" onclick="event.stopPropagation();" onchange="toggleLnFaultSelection(${idx}, this.checked)">
                     <span class="defect-badge-index">#${idx + 1}</span>
-                    <span class="defect-badge-coach">${escapeHtml(s.coachNo)}${s.coachType ? ' (' + escapeHtml(s.coachType) + ')' : ''}</span>
+                    <span class="defect-badge-coach">${escapeHtml(formatLnCoachBadge(s.coachNo, s.coachType, s.coachIndication, ' '))}</span>
                     <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;${getLnCatColors(s.category)}">Cat ${escapeHtml(s.category || '-')}</span>
                     <span class="defect-badge-cat">${escapeHtml(s.moduleName || '-')} | ${escapeHtml(s.basicUnit || '-')}</span>
                     <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;background:rgba(168,85,247,0.2);color:#d8b4fe;border:1px solid rgba(168,85,247,0.4);">${s.count}x</span>
@@ -11851,7 +11876,7 @@ async function loadAmcData() {
         const result = await response.json();
 
         if (result.status === 'unauthorized') {
-            throw new Error('AppsScriptCode.js needs to be updated and redeployed as a New version to support AMC Password (1111) and "AMC data" sheet.');
+            throw new Error('AppScriptVBMasterDataAPP.js needs to be updated and redeployed as a New version to support AMC Password (1111) and "AMC data" sheet.');
         }
         if (result.status !== 'success') {
             throw new Error(result.message || 'Could not load AMC details');
@@ -12190,7 +12215,7 @@ async function saveAmcData() {
         const result = await response.json();
 
         if (result.status === 'unauthorized') {
-            throw new Error('AppsScriptCode.js needs to be updated and redeployed as a New version to save "AMC data".');
+            throw new Error('AppScriptVBMasterDataAPP.js needs to be updated and redeployed as a New version to save "AMC data".');
         }
         if (result.status !== 'success') {
             throw new Error(result.message || 'Save failed');
@@ -12219,7 +12244,6 @@ async function saveAmcData() {
         Swal.fire({
             icon: 'error',
             title: 'Save Failed',
-            text: err.message || 'Could not save AMC data to Google Sheets.',
             background: 'var(--surface)',
             color: 'var(--text-main)',
             confirmButtonColor: '#ef4444'
@@ -12273,7 +12297,7 @@ async function openAmcSettings() {
             loadStatus.textContent = 'Select an AMC Name to view, add, or remove its Main Category dropdown options.';
             loadStatus.style.color = 'var(--text-muted)';
         } else if (syncRes.status === 'unauthorized') {
-            loadStatus.textContent = 'Note: Redeploy AppsScriptCode.js (New version) to sync "AMC Categories" with Google Sheet.';
+            loadStatus.textContent = 'Note: Redeploy AppScriptVBMasterDataAPP.js (New version) to sync "AMC Categories" with Google Sheet.';
             loadStatus.style.color = '#fbbf24';
         } else {
             loadStatus.textContent = 'Select an AMC Name below to manage its Main Category options.';
@@ -12483,7 +12507,7 @@ async function saveAmcSettingsCategories() {
         const result = await response.json();
 
         if (result.status === 'unauthorized') {
-            throw new Error('AppsScriptCode.js needs to be updated and redeployed as a New version to save "AMC Categories".');
+            throw new Error('AppScriptVBMasterDataAPP.js needs to be updated and redeployed as a New version to save "AMC Categories".');
         }
         if (result.status !== 'success') {
             throw new Error(result.message || 'Save failed');

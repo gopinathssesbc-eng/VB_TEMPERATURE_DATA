@@ -209,7 +209,7 @@ function cleanupOldFaultSheets(retentionDays) {
   const todayParts = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd-MM-yyyy").split("-");
   const todayUtc = Date.UTC(parseInt(todayParts[2], 10), parseInt(todayParts[1], 10) - 1, parseInt(todayParts[0], 10));
   const msPerDay = 24 * 60 * 60 * 1000;
-  const reserved = { pass: true, config: true, "sync log": true, sheet1: true };
+  const reserved = { pass: true, config: true, "sync log": true, "coach indication": true, sheet1: true };
 
   const deletedNames = [];
   let remainingCount = sheets.length;
@@ -389,6 +389,18 @@ function routeFaultApiRequest(params) {
     return jsonOut(listAvailableFaultSheets());
   }
 
+  if (action === "get_coach_indications") {
+    const ss = getFaultSpreadsheet();
+    const locoNo = String(params.loco || params.locoNo || "").trim();
+    const mapRes = readCoachIndicationMap(ss, locoNo, params.rake);
+    return jsonOut({
+      status: "success",
+      rakeNo: mapRes.rakeNo,
+      coachIndications: mapRes.byCoach,
+      byRake: mapRes.byRake
+    });
+  }
+
   if (action === "sync_loconet_faults") {
     const locoNo = String(params.loco || params.locoNo || "235291").trim();
     const dt = normalizeDateToDashAndSlash(params.date);
@@ -418,6 +430,54 @@ function routeFaultApiRequest(params) {
 // ============================================================================
 // GOOGLE SHEET READERS & LISTERS (FAST PATH FOR APP)
 // ============================================================================
+
+function readCoachIndicationMap(ss, locoNo, rakeHint) {
+  const result = { rakeNo: "", byCoach: {}, byRake: {} };
+  const sheet = getSheetCaseInsensitive(ss, "coach indication");
+  if (!sheet || sheet.getLastRow() <= 1) return result;
+
+  const vals = sheet.getDataRange().getDisplayValues();
+  const headers = vals[0].map(h => String(h || "").trim().toLowerCase());
+  let idxRake = headers.findIndex(h => h.includes("rake"));
+  let idxCoach = headers.findIndex(h => h.includes("coach"));
+  let idxInd = headers.findIndex(h => h.includes("ind") || h.includes("pos"));
+  if (idxRake === -1) idxRake = 0;
+  if (idxCoach === -1) idxCoach = 1;
+  if (idxInd === -1) idxInd = 2;
+
+  const cleanLoco = String(locoNo || "").trim();
+  const cleanRakeHint = String(rakeHint || "").trim().toUpperCase();
+  let inferredRake = "";
+
+  for (let i = 1; i < vals.length; i++) {
+    const row = vals[i] || [];
+    const rRake = String(row[idxRake] || "").trim().toUpperCase();
+    const rCoach = String(row[idxCoach] || "").replace(/_x0000_/g, "").replace(/\u0000/g, "").trim();
+    const rInd = String(row[idxInd] || "").trim().toUpperCase();
+    if (!rCoach || !rInd) continue;
+
+    if (!result.byCoach[rCoach]) result.byCoach[rCoach] = rInd;
+    if (rRake) {
+      if (!result.byRake[rRake]) result.byRake[rRake] = {};
+      result.byRake[rRake][rCoach] = rInd;
+      if (cleanLoco && rCoach === cleanLoco && !inferredRake) {
+        inferredRake = rRake;
+      }
+    }
+  }
+
+  const activeRake = (cleanRakeHint && result.byRake[cleanRakeHint])
+    ? cleanRakeHint
+    : (inferredRake || "");
+  result.rakeNo = activeRake;
+
+  if (activeRake && result.byRake[activeRake]) {
+    Object.keys(result.byRake[activeRake]).forEach(c => {
+      result.byCoach[c] = result.byRake[activeRake][c];
+    });
+  }
+  return result;
+}
 
 function listAvailableFaultSheets() {
   const ss = getFaultSpreadsheet();
@@ -458,6 +518,7 @@ function readFaultsFromSheet(params) {
 
   const ss = getFaultSpreadsheet();
   const sheet = getSheetCaseInsensitive(ss, targetSheetName);
+  const coachIndMap = readCoachIndicationMap(ss, locoNo, params.rake);
 
   if (!sheet) {
     return {
@@ -475,6 +536,7 @@ function readFaultsFromSheet(params) {
     return {
       status: "success",
       sheetName: sheet.getName(),
+      coachIndications: coachIndMap.byCoach,
       meta: {
         sheetName: sheet.getName(),
         locoNo: locoNo,
@@ -487,6 +549,7 @@ function readFaultsFromSheet(params) {
         categoryCounts: { A: 0, B: 0, C: 0, D: 0 },
         coaches: [],
         modules: [],
+        coachIndications: coachIndMap.byCoach,
         elapsedMs: Date.now() - startTime
       },
       summary: [],
@@ -558,6 +621,7 @@ function readFaultsFromSheet(params) {
     if (!summaryMap[key]) {
       summaryMap[key] = {
         coachNo: coach,
+        coachIndication: coachIndMap.byCoach[coach] || "",
         coachType: cType,
         basicUnit: unit,
         category: cat,
@@ -622,12 +686,14 @@ function readFaultsFromSheet(params) {
     categoryCounts: catCounts,
     coaches: Object.keys(coachesSet).sort(),
     modules: Object.keys(modulesSet).sort(),
+    coachIndications: coachIndMap.byCoach,
     elapsedMs: Date.now() - startTime
   };
 
   const resp = {
     status: "success",
     sheetName: sheet.getName(),
+    coachIndications: coachIndMap.byCoach,
     meta: meta,
     summary: summary
   };
