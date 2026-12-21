@@ -2248,3 +2248,150 @@ function doOptions(e) {
   return ContentService.createTextOutput("")
     .setMimeType(ContentService.MimeType.JSON);
 }
+
+// ============================================================================
+// AUTOMATED DAILY FULL-SPREADSHEET BACKUP TO GOOGLE DRIVE FOLDER
+// ============================================================================
+const MASTER_BACKUP_CONFIG = {
+  FOLDER_ID: "14M_5CCCeBDPqWwL5frJjiE1NigGGMT0F",
+  FOLDER_NAME: "back up VB master data app",
+  TIMEZONE: "Asia/Kolkata",
+  BACKUP_HOUR_IST: 23 // Runs daily between 11:00 PM - 12:00 AM IST
+};
+
+function onOpen() {
+  try {
+    SpreadsheetApp.getUi()
+      .createMenu("💾 Master Backup")
+      .addItem("Take Backup Copy Now", "backupMasterSpreadsheetManual")
+      .addSeparator()
+      .addItem("Install Daily Auto-Backup Trigger", "setupMasterBackupTriggerMenu")
+      .addItem("Remove Daily Auto-Backup Trigger", "removeMasterBackupTriggerMenu")
+      .addToUi();
+  } catch (e) { }
+}
+
+function getOrCreateMasterBackupFolder_() {
+  if (MASTER_BACKUP_CONFIG.FOLDER_ID) {
+    try {
+      const folder = DriveApp.getFolderById(MASTER_BACKUP_CONFIG.FOLDER_ID);
+      if (folder && !folder.isTrashed()) {
+        return folder;
+      }
+    } catch (err) {
+      Logger.log("Backup folder lookup by ID failed, falling back to folder name: " + err);
+    }
+  }
+
+  const folders = DriveApp.getFoldersByName(MASTER_BACKUP_CONFIG.FOLDER_NAME);
+  while (folders.hasNext()) {
+    const f = folders.next();
+    if (!f.isTrashed()) return f;
+  }
+
+  return DriveApp.createFolder(MASTER_BACKUP_CONFIG.FOLDER_NAME);
+}
+
+/**
+ * Creates a full copy of the entire spreadsheet inside the Drive backup folder,
+ * named "<Original Spreadsheet Name>_<DD-MM-YYYY>".
+ * Replaces any earlier copy from the same date so each day has one clean backup.
+ */
+function backupMasterSpreadsheetNow() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error("No active spreadsheet bound to this Apps Script project.");
+  }
+
+  SpreadsheetApp.flush();
+
+  const sourceFile = DriveApp.getFileById(ss.getId());
+  const originalName = String(ss.getName() || "VB master data APP").trim();
+  const dateStamp = Utilities.formatDate(new Date(), MASTER_BACKUP_CONFIG.TIMEZONE, "dd-MM-yyyy");
+  const backupName = originalName + "_" + dateStamp;
+  const backupFolder = getOrCreateMasterBackupFolder_();
+
+  // If a backup for today already exists in the folder, trash the older same-day copy first
+  const existingFiles = backupFolder.getFilesByName(backupName);
+  while (existingFiles.hasNext()) {
+    const oldFile = existingFiles.next();
+    if (!oldFile.isTrashed()) {
+      oldFile.setTrashed(true);
+    }
+  }
+
+  const copiedFile = sourceFile.makeCopy(backupName, backupFolder);
+  Logger.log("Backup created: " + copiedFile.getName() + " in folder: " + backupFolder.getName() + " (" + copiedFile.getUrl() + ")");
+
+  return {
+    status: "success",
+    fileName: copiedFile.getName(),
+    fileId: copiedFile.getId(),
+    fileUrl: copiedFile.getUrl(),
+    folderName: backupFolder.getName(),
+    folderUrl: backupFolder.getUrl()
+  };
+}
+
+/**
+ * Time-driven trigger target — runs automatically every day.
+ */
+function triggerDailyMasterBackup() {
+  return backupMasterSpreadsheetNow();
+}
+
+/**
+ * Run this ONCE from Apps Script Editor (or via Sheet Menu -> "💾 Master Backup")
+ * to install the daily automatic backup trigger.
+ */
+function setupDailyMasterBackupTrigger() {
+  removeDailyMasterBackupTrigger(true);
+
+  ScriptApp.newTrigger("triggerDailyMasterBackup")
+    .timeBased()
+    .atHour(MASTER_BACKUP_CONFIG.BACKUP_HOUR_IST)
+    .everyDays(1)
+    .inTimezone(MASTER_BACKUP_CONFIG.TIMEZONE)
+    .create();
+
+  Logger.log("Daily auto-backup trigger installed for " + MASTER_BACKUP_CONFIG.BACKUP_HOUR_IST + ":00 IST.");
+  return "Daily auto-backup trigger installed (" + MASTER_BACKUP_CONFIG.BACKUP_HOUR_IST + ":00 IST)";
+}
+
+function removeDailyMasterBackupTrigger(silent) {
+  const triggers = ScriptApp.getProjectTriggers();
+  let removed = 0;
+  triggers.forEach(t => {
+    if (t.getHandlerFunction() === "triggerDailyMasterBackup") {
+      ScriptApp.deleteTrigger(t);
+      removed++;
+    }
+  });
+  if (!silent) {
+    Logger.log("Removed " + removed + " backup trigger(s).");
+  }
+  return removed;
+}
+
+function backupMasterSpreadsheetManual() {
+  const res = backupMasterSpreadsheetNow();
+  SpreadsheetApp.getUi().alert(
+    "Backup Created!\n\n" +
+    "File: " + res.fileName + "\n" +
+    "Folder: " + res.folderName + "\n\n" +
+    res.fileUrl
+  );
+}
+
+function setupMasterBackupTriggerMenu() {
+  const msg = setupDailyMasterBackupTrigger();
+  SpreadsheetApp.getUi().alert(
+    msg + "\n\nFolder: " + MASTER_BACKUP_CONFIG.FOLDER_NAME + "\n" +
+    "Daily copies will be saved as:\n<Spreadsheet Name>_<DD-MM-YYYY>"
+  );
+}
+
+function removeMasterBackupTriggerMenu() {
+  const removed = removeDailyMasterBackupTrigger(false);
+  SpreadsheetApp.getUi().alert("Removed " + removed + " daily auto-backup trigger(s).");
+}

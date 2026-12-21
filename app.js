@@ -6,6 +6,7 @@ const NEW_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzJmNFmQddCZpDB
 const IC2006_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxUacggoRnVVnpsQik52XBaMv9Aj9X1Fdw5f7rbK-bjsqrcmZR7vDsMnZIwfJU_zsPbuQ/exec"; // Update this with the IC2006 script deployed Web App URL
 const ARRIVAL_REPORT_WEB_APP_URL = OLD_WEB_APP_URL; // Google Apps Script Web App URL for Arrival Report
 const FAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwGrEDXMxJ-hYNAQ7Coi65yoYOdrOGs7DPS6g4sf0xFpsdVc0o-eKGsyt__cdR536vo8Q/exec"; // Deployed FAULT_appscript Web App URL for "VB fault code" sheet
+const BEFORE_AFTER_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyApGjyK5ZOhkHReAt1gwD6pIKcVjPGmBldvJs3qrQyuniH1D0zcjzypH4Soi3ja7-Kgw/exec"; // Deployed appscript_before_after.js Web App URL
 
 function getWebAppUrl(train) {
     if (train === "IC2006") return IC2006_WEB_APP_URL;
@@ -378,6 +379,7 @@ function handleAppBack() {
     const arrivalReportScreen = document.getElementById('arrivalReportScreen');
     const maintScreen = document.getElementById('maintenanceRemarksScreen');
     const rmReportScreen = document.getElementById('railMadadReportScreen');
+    const beforeAfterScreen = document.getElementById('beforeAfterScreen');
     const loconetFaultsScreen = document.getElementById('loconetFaultsScreen');
     const amcEntryScreen = document.getElementById('amcEntryScreen');
     const amcSettingsScreen = document.getElementById('amcSettingsScreen');
@@ -389,6 +391,7 @@ function handleAppBack() {
         (arrivalReportScreen && arrivalReportScreen.style.display !== 'none') ||
         (maintScreen && maintScreen.style.display !== 'none') ||
         (rmReportScreen && rmReportScreen.style.display !== 'none') ||
+        (beforeAfterScreen && beforeAfterScreen.style.display !== 'none') ||
         (loconetFaultsScreen && loconetFaultsScreen.style.display !== 'none') ||
         (amcEntryScreen && amcEntryScreen.style.display !== 'none') ||
         (amcSettingsScreen && amcSettingsScreen.style.display !== 'none') ||
@@ -446,6 +449,8 @@ function hideAllScreens() {
     if (maintScreen) maintScreen.style.display = 'none';
     const rmReportScreen = document.getElementById('railMadadReportScreen');
     if (rmReportScreen) rmReportScreen.style.display = 'none';
+    const beforeAfterScreen = document.getElementById('beforeAfterScreen');
+    if (beforeAfterScreen) beforeAfterScreen.style.display = 'none';
     const loconetFaultsScreen = document.getElementById('loconetFaultsScreen');
     if (loconetFaultsScreen) loconetFaultsScreen.style.display = 'none';
     const amcMenuScreen = document.getElementById('amcMenuScreen');
@@ -6031,14 +6036,33 @@ function removeRmFeedbackCard(idx) {
 }
 window.removeRmFeedbackCard = removeRmFeedbackCard;
 
-function resizeImageToDataUrl(file, maxDimension = 1200, quality = 0.8) {
+function estimateDataUrlBytes(dataUrl) {
+    const str = String(dataUrl || '');
+    const commaIdx = str.indexOf(',');
+    if (commaIdx === -1) return 0;
+    const base64Len = str.length - (commaIdx + 1);
+    let padding = 0;
+    if (str.endsWith('==')) padding = 2;
+    else if (str.endsWith('=')) padding = 1;
+    return Math.max(0, Math.floor((base64Len * 3) / 4) - padding);
+}
+
+function resizeImageToDataUrl(file, maxDimension = 1000, quality = 0.7, targetMaxBytes = 0) {
     return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                let width = img.width;
-                let height = img.height;
+        const img = new Image();
+        let objectUrl = '';
+
+        const cleanup = () => {
+            if (objectUrl) {
+                try { URL.revokeObjectURL(objectUrl); } catch (e) { }
+                objectUrl = '';
+            }
+        };
+
+        img.onload = () => {
+            try {
+                let width = img.naturalWidth || img.width;
+                let height = img.naturalHeight || img.height;
                 if (width > maxDimension || height > maxDimension) {
                     if (width > height) {
                         height = Math.round((height * maxDimension) / width);
@@ -6048,19 +6072,90 @@ function resizeImageToDataUrl(file, maxDimension = 1200, quality = 0.8) {
                         height = maxDimension;
                     }
                 }
-                const canvas = document.createElement('canvas');
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, width, height);
-                const dataUrl = canvas.toDataURL('image/jpeg', quality);
-                resolve({ dataUrl, width, height });
-            };
-            img.onerror = reject;
-            img.src = e.target.result;
+
+                const renderCanvas = (w, h, q) => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, w);
+                    canvas.height = Math.max(1, h);
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    return canvas.toDataURL('image/jpeg', q);
+                };
+
+                let q = quality;
+                let dataUrl = renderCanvas(width, height, q);
+                let sizeBytes = estimateDataUrlBytes(dataUrl);
+
+                // Progressive adaptive compression when a lightweight byte ceiling is specified
+                if (targetMaxBytes > 0 && sizeBytes > targetMaxBytes) {
+                    const qualitySteps = [0.55, 0.45, 0.36];
+                    for (const nextQ of qualitySteps) {
+                        if (nextQ >= q) continue;
+                        dataUrl = renderCanvas(width, height, nextQ);
+                        sizeBytes = estimateDataUrlBytes(dataUrl);
+                        if (sizeBytes <= targetMaxBytes) break;
+                    }
+                    // Final dimension trim if photo has extremely high noise/texture
+                    if (sizeBytes > targetMaxBytes && Math.max(width, height) > 640) {
+                        const scale = 640 / Math.max(width, height);
+                        width = Math.round(width * scale);
+                        height = Math.round(height * scale);
+                        dataUrl = renderCanvas(width, height, 0.45);
+                        sizeBytes = estimateDataUrlBytes(dataUrl);
+                    }
+                }
+
+                cleanup();
+                resolve({ dataUrl, width, height, sizeBytes });
+            } catch (err) {
+                cleanup();
+                reject(err);
+            }
         };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
+
+        img.onerror = () => {
+            cleanup();
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const fallbackImg = new Image();
+                fallbackImg.onload = () => {
+                    let width = fallbackImg.width;
+                    let height = fallbackImg.height;
+                    if (width > maxDimension || height > maxDimension) {
+                        const scale = maxDimension / Math.max(width, height);
+                        width = Math.round(width * scale);
+                        height = Math.round(height * scale);
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, width);
+                    canvas.height = Math.max(1, height);
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(fallbackImg, 0, 0, canvas.width, canvas.height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', Math.min(quality, 0.62));
+                    resolve({ dataUrl, width, height, sizeBytes: estimateDataUrlBytes(dataUrl) });
+                };
+                fallbackImg.onerror = reject;
+                fallbackImg.src = ev.target.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        };
+
+        if (window.URL && URL.createObjectURL) {
+            objectUrl = URL.createObjectURL(file);
+            img.src = objectUrl;
+        } else {
+            const reader = new FileReader();
+            reader.onload = (e) => { img.src = e.target.result; };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        }
     });
 }
 
@@ -6083,7 +6178,7 @@ async function handleRmTypedPhotoFiles(event, cardIndex, photoType) {
 
     try {
         for (const file of files) {
-            const { dataUrl, width, height } = await resizeImageToDataUrl(file, 1200, 0.8);
+            const { dataUrl, width, height } = await resizeImageToDataUrl(file, 1000, 0.7, 90 * 1024);
             rmReportEditorCards[cardIndex][photoType].push({
                 id: 'p_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
                 dataUrl,
@@ -6112,7 +6207,7 @@ async function handleRmTypedPhotoFiles(event, cardIndex, photoType) {
 }
 window.handleRmTypedPhotoFiles = handleRmTypedPhotoFiles;
 
-function rotateImageDataUrl(dataUrl, degrees) {
+function rotateImageDataUrl(dataUrl, degrees, quality = 0.68) {
     return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
@@ -6126,14 +6221,18 @@ function rotateImageDataUrl(dataUrl, degrees) {
             canvas.width = Math.round(img.width * cos + img.height * sin);
             canvas.height = Math.round(img.height * cos + img.width * sin);
 
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.translate(canvas.width / 2, canvas.height / 2);
             ctx.rotate(rad);
             ctx.drawImage(img, -img.width / 2, -img.height / 2);
 
+            const outUrl = canvas.toDataURL('image/jpeg', quality);
             resolve({
-                dataUrl: canvas.toDataURL('image/jpeg', 0.85),
+                dataUrl: outUrl,
                 width: canvas.width,
-                height: canvas.height
+                height: canvas.height,
+                sizeBytes: estimateDataUrlBytes(outUrl)
             });
         };
         img.onerror = reject;
@@ -12234,18 +12333,6 @@ async function saveAmcData() {
             text: result.message || 'All details updated in "AMC data" sheet.',
             background: 'var(--surface)',
             color: 'var(--text-main)',
-            confirmButtonColor: '#10b981'
-        });
-    } catch (err) {
-        if (saveStatus) {
-            saveStatus.textContent = 'Save failed: ' + (err.message || 'Network error');
-            saveStatus.style.color = '#f87171';
-        }
-        Swal.fire({
-            icon: 'error',
-            title: 'Save Failed',
-            background: 'var(--surface)',
-            color: 'var(--text-main)',
             confirmButtonColor: '#ef4444'
         });
     } finally {
@@ -12546,3 +12633,1342 @@ async function saveAmcSettingsCategories() {
     }
 }
 window.saveAmcSettingsCategories = saveAmcSettingsCategories;
+
+// ============================================================================
+// BEFORE - AFTER CLEANING PHOTOS & REPORT MODULE
+// ============================================================================
+const BA_URL_STORAGE_KEY = 'vb_before_after_webapp_url';
+const BA_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/18Mp8_D0jPg9Fi3WqJxpHz3MPnQoHFo6w';
+const BA_PHOTO_DB_NAME = 'VBBeforeAfterCacheDB';
+const BA_PHOTO_STORE_NAME = 'ba_photos_cache';
+const BA_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // Auto-delete local cache after 7 days
+
+let baState = {
+    rows: []
+};
+
+function openBaPhotoDb() {
+    return new Promise((resolve) => {
+        if (!window.indexedDB) {
+            resolve(null);
+            return;
+        }
+        try {
+            const request = window.indexedDB.open(BA_PHOTO_DB_NAME, 1);
+            request.onupgradeneeded = (event) => {
+                const db = event.target.result;
+                if (!db.objectStoreNames.contains(BA_PHOTO_STORE_NAME)) {
+                    db.createObjectStore(BA_PHOTO_STORE_NAME, { keyPath: 'key' });
+                }
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => resolve(null);
+        } catch (err) {
+            resolve(null);
+        }
+    });
+}
+
+async function cleanupExpiredBaCache() {
+    const now = Date.now();
+    try {
+        const db = await openBaPhotoDb();
+        if (db) {
+            await new Promise((resolve) => {
+                const tx = db.transaction(BA_PHOTO_STORE_NAME, 'readwrite');
+                const store = tx.objectStore(BA_PHOTO_STORE_NAME);
+                const req = store.openCursor();
+                req.onsuccess = (event) => {
+                    const cursor = event.target.result;
+                    if (!cursor) return;
+                    const rec = cursor.value;
+                    if (!rec || !rec.cachedAt || (now - rec.cachedAt) > BA_CACHE_TTL_MS) {
+                        cursor.delete();
+                    }
+                    cursor.continue();
+                };
+                tx.oncomplete = resolve;
+                tx.onerror = resolve;
+            });
+        }
+    } catch (e) { }
+
+    // Fallback cleanup in localStorage if IndexedDB was unavailable
+    try {
+        Object.keys(localStorage).forEach(k => {
+            if (k.startsWith('ba_cache_')) {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+                    if (!parsed || !parsed.cachedAt || (now - parsed.cachedAt) > BA_CACHE_TTL_MS) {
+                        localStorage.removeItem(k);
+                    }
+                } catch (err) {
+                    localStorage.removeItem(k);
+                }
+            }
+        });
+    } catch (e) { }
+}
+
+async function cacheBaPhotoByFileId(fileId, photoData) {
+    const cleanId = String(fileId || '').trim();
+    if (!cleanId || !photoData || !photoData.dataUrl) return;
+    const record = {
+        key: `file_${cleanId}`,
+        type: 'file',
+        fileId: cleanId,
+        dataUrl: photoData.dataUrl,
+        width: photoData.width || 0,
+        height: photoData.height || 0,
+        sizeKb: photoData.sizeKb || Math.max(1, Math.round(estimateDataUrlBytes(photoData.dataUrl) / 1024)),
+        cachedAt: Date.now()
+    };
+    try {
+        const db = await openBaPhotoDb();
+        if (db) {
+            await new Promise((resolve) => {
+                const tx = db.transaction(BA_PHOTO_STORE_NAME, 'readwrite');
+                tx.objectStore(BA_PHOTO_STORE_NAME).put(record);
+                tx.oncomplete = resolve;
+                tx.onerror = resolve;
+            });
+        }
+    } catch (e) { }
+}
+
+async function getBaCachedPhotoByFileId(fileId) {
+    const cleanId = String(fileId || '').trim();
+    if (!cleanId) return null;
+    const key = `file_${cleanId}`;
+    const now = Date.now();
+    try {
+        const db = await openBaPhotoDb();
+        if (db) {
+            const rec = await new Promise((resolve) => {
+                const tx = db.transaction(BA_PHOTO_STORE_NAME, 'readonly');
+                const req = tx.objectStore(BA_PHOTO_STORE_NAME).get(key);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+            });
+            if (rec && rec.cachedAt && (now - rec.cachedAt) <= BA_CACHE_TTL_MS && rec.dataUrl) {
+                return rec;
+            }
+            if (rec && (!rec.cachedAt || (now - rec.cachedAt) > BA_CACHE_TTL_MS)) {
+                try {
+                    const tx = db.transaction(BA_PHOTO_STORE_NAME, 'readwrite');
+                    tx.objectStore(BA_PHOTO_STORE_NAME).delete(key);
+                } catch (e) { }
+            }
+        }
+    } catch (e) { }
+    return null;
+}
+
+function getBaSessionCacheKey() {
+    const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
+    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
+    const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
+    if (!dateVal || !rakeVal || !trainVal) return '';
+    return `session_${dateVal}_${rakeVal}_${trainVal}`;
+}
+
+async function saveBaSessionCache() {
+    const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
+    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
+    const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
+    const sseVal = document.getElementById('baSseInput')?.value.trim() || '';
+    const supVal = document.getElementById('baSupervisorInput')?.value.trim() || '';
+    const key = getBaSessionCacheKey();
+    if (!key) return;
+
+    const cleanRows = (baState.rows || []).map(r => ({
+        rowId: r.rowId,
+        coachNo: r.coachNo || '',
+        remarks: r.remarks || '',
+        before: {
+            fileId: r.before.fileId || '',
+            fileUrl: r.before.fileUrl || '',
+            dataUrl: r.before.dataUrl || '',
+            width: r.before.width || 0,
+            height: r.before.height || 0,
+            sizeKb: r.before.sizeKb || 0,
+            name: r.before.name || ''
+        },
+        after: {
+            fileId: r.after.fileId || '',
+            fileUrl: r.after.fileUrl || '',
+            dataUrl: r.after.dataUrl || '',
+            width: r.after.width || 0,
+            height: r.after.height || 0,
+            sizeKb: r.after.sizeKb || 0,
+            name: r.after.name || ''
+        }
+    }));
+
+    const hasContent = cleanRows.some(r => r.coachNo || r.remarks || r.before.dataUrl || r.before.fileId || r.after.dataUrl || r.after.fileId);
+    const now = Date.now();
+    const record = {
+        key,
+        type: 'session',
+        date: dateVal,
+        rake: rakeVal,
+        train: trainVal,
+        sseName: sseVal,
+        supervisorName: supVal,
+        rows: cleanRows,
+        cachedAt: now
+    };
+
+    try {
+        const db = await openBaPhotoDb();
+        if (db) {
+            await new Promise((resolve) => {
+                const tx = db.transaction(BA_PHOTO_STORE_NAME, 'readwrite');
+                const store = tx.objectStore(BA_PHOTO_STORE_NAME);
+                if (hasContent) {
+                    store.put(record);
+                } else {
+                    store.delete(key);
+                }
+                tx.oncomplete = resolve;
+                tx.onerror = resolve;
+            });
+        } else {
+            if (hasContent) {
+                localStorage.setItem('ba_cache_' + key, JSON.stringify(record));
+            } else {
+                localStorage.removeItem('ba_cache_' + key);
+            }
+        }
+    } catch (e) { }
+
+    // Also store individual fileId entries so Drive loads skip network download
+    for (const r of cleanRows) {
+        if (r.before.fileId && r.before.dataUrl) await cacheBaPhotoByFileId(r.before.fileId, r.before);
+        if (r.after.fileId && r.after.dataUrl) await cacheBaPhotoByFileId(r.after.fileId, r.after);
+    }
+}
+
+async function restoreBaSessionFromCache() {
+    await cleanupExpiredBaCache();
+    const key = getBaSessionCacheKey();
+    if (!key) return false;
+    const now = Date.now();
+    let rec = null;
+
+    try {
+        const db = await openBaPhotoDb();
+        if (db) {
+            rec = await new Promise((resolve) => {
+                const tx = db.transaction(BA_PHOTO_STORE_NAME, 'readonly');
+                const req = tx.objectStore(BA_PHOTO_STORE_NAME).get(key);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+            });
+        }
+        if (!rec) {
+            const raw = localStorage.getItem('ba_cache_' + key);
+            if (raw) rec = JSON.parse(raw);
+        }
+    } catch (e) {
+        rec = null;
+    }
+
+    if (!rec || !rec.cachedAt || (now - rec.cachedAt) > BA_CACHE_TTL_MS || !Array.isArray(rec.rows) || rec.rows.length === 0) {
+        return false;
+    }
+
+    const sseInp = document.getElementById('baSseInput');
+    const supInp = document.getElementById('baSupervisorInput');
+    if (sseInp && !sseInp.value.trim() && rec.sseName) sseInp.value = rec.sseName;
+    if (supInp && !supInp.value.trim() && rec.supervisorName) supInp.value = rec.supervisorName;
+
+    baState.rows = rec.rows.map((r, idx) => ({
+        rowId: String(r.rowId || `BA_${Date.now()}_${idx}`),
+        coachNo: String(r.coachNo || '').trim(),
+        remarks: String(r.remarks || '').trim(),
+        before: {
+            ...createEmptyBaPhotoSlot(),
+            ...(r.before || {}),
+            loading: false,
+            expired: false,
+            fromCache: Boolean(r.before && r.before.dataUrl)
+        },
+        after: {
+            ...createEmptyBaPhotoSlot(),
+            ...(r.after || {}),
+            loading: false,
+            expired: false,
+            fromCache: Boolean(r.after && r.after.dataUrl)
+        }
+    }));
+
+    renderBeforeAfterRows();
+    const loadStatus = document.getElementById('baLoadStatus');
+    if (loadStatus) {
+        loadStatus.textContent = `⚡ Restored ${baState.rows.length} row(s) instantly from device cache (auto-clears after 7 days).`;
+        loadStatus.style.color = '#38bdf8';
+    }
+    return true;
+}
+
+function createEmptyBaPhotoSlot() {
+    return {
+        fileId: '',
+        fileUrl: '',
+        dataUrl: '',
+        width: 0,
+        height: 0,
+        name: '',
+        loading: false,
+        expired: false
+    };
+}
+
+function createEmptyBaRow(idx = 0) {
+    return {
+        rowId: `BA_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+        coachNo: '',
+        remarks: '',
+        before: createEmptyBaPhotoSlot(),
+        after: createEmptyBaPhotoSlot()
+    };
+}
+
+function getBeforeAfterWebAppUrl() {
+    if (BEFORE_AFTER_WEB_APP_URL && BEFORE_AFTER_WEB_APP_URL.trim()) {
+        return BEFORE_AFTER_WEB_APP_URL.trim();
+    }
+    try {
+        return (localStorage.getItem(BA_URL_STORAGE_KEY) || '').trim();
+    } catch (e) {
+        return '';
+    }
+}
+
+function saveBeforeAfterWebAppUrl() {
+    const inp = document.getElementById('baWebAppUrlInput');
+    const url = String(inp?.value || '').trim();
+    if (!url || !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url)) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Invalid Web App URL',
+            text: 'Please paste a valid Google Apps Script Web App URL ending in /exec.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return;
+    }
+    try {
+        localStorage.setItem(BA_URL_STORAGE_KEY, url);
+    } catch (e) { }
+    const badge = document.getElementById('baUrlSavedBadge');
+    if (badge) {
+        badge.textContent = '✓ Saved';
+        badge.style.color = '#34d399';
+    }
+    const box = document.getElementById('baWebAppConfigBox');
+    if (box) box.style.display = 'none';
+    Swal.fire({
+        icon: 'success',
+        title: 'Web App URL Saved',
+        text: 'Before-After photos & sheet sync is ready.',
+        background: 'var(--surface)',
+        color: 'var(--text-main)',
+        timer: 1600,
+        showConfirmButton: false
+    });
+}
+window.saveBeforeAfterWebAppUrl = saveBeforeAfterWebAppUrl;
+
+function toggleBaConfigBox() {
+    const box = document.getElementById('baWebAppConfigBox');
+    if (!box) return;
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    const inp = document.getElementById('baWebAppUrlInput');
+    if (inp && !inp.value) inp.value = getBeforeAfterWebAppUrl();
+}
+window.toggleBaConfigBox = toggleBaConfigBox;
+
+function openBeforeAfter() {
+    pushNavState({ screen: 'beforeAfter' });
+    hideAllScreens();
+    document.body.classList.add('arrival-report-active');
+
+    const screen = document.getElementById('beforeAfterScreen');
+    if (screen) screen.style.display = 'flex';
+
+    // Automatically purge cached Before-After photos older than 7 days
+    cleanupExpiredBaCache();
+
+    const dateInput = document.getElementById('baDateInput');
+    if (dateInput) {
+        if (!dateInput._flatpickr && window.flatpickr) {
+            flatpickr(dateInput, {
+                dateFormat: 'd-m-Y',
+                allowInput: true,
+                theme: 'dark',
+                defaultDate: 'today',
+                onChange: [tryAutoRestoreBaCacheIfEmpty]
+            });
+            dateInput.addEventListener('change', tryAutoRestoreBaCacheIfEmpty);
+        } else if (dateInput._flatpickr && !dateInput.value) {
+            dateInput._flatpickr.setDate(new Date(), false);
+        } else if (!dateInput.value) {
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            dateInput.value = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}`;
+        }
+    }
+
+    const activeUrl = getBeforeAfterWebAppUrl();
+    const urlInp = document.getElementById('baWebAppUrlInput');
+    if (urlInp) urlInp.value = activeUrl;
+    const configBox = document.getElementById('baWebAppConfigBox');
+    if (configBox) configBox.style.display = activeUrl ? 'none' : 'block';
+    const badge = document.getElementById('baUrlSavedBadge');
+    if (badge) {
+        badge.textContent = activeUrl ? '✓ Configured' : 'Paste deployed /exec URL';
+        badge.style.color = activeUrl ? '#34d399' : 'var(--text-muted)';
+    }
+
+    if (!Array.isArray(baState.rows) || baState.rows.length === 0) {
+        baState.rows = [createEmptyBaRow(0)];
+    }
+
+    const loadStatus = document.getElementById('baLoadStatus');
+    if (loadStatus && !loadStatus.textContent) {
+        loadStatus.textContent = 'Enter Date, SSE Name, Rake No & Train No. Tap "Load Saved Entries" to resume or add After photos.';
+        loadStatus.style.color = 'var(--text-muted)';
+    }
+    const saveStatus = document.getElementById('baSaveStatus');
+    if (saveStatus) saveStatus.textContent = '';
+
+    renderBeforeAfterRows();
+    window.scrollTo(0, 0);
+}
+window.openBeforeAfter = openBeforeAfter;
+
+function buildBaCoachOptions(selectedCoach = '') {
+    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
+    const coaches = (rakeVal && TRAIN_COACHES[rakeVal]) ? TRAIN_COACHES[rakeVal] : [];
+    const normSel = String(selectedCoach || '').trim();
+
+    let html = rakeVal
+        ? '<option value="">-- Select Coach Number --</option>'
+        : '<option value="">-- Select Rake No First --</option>';
+
+    html += `<option value="All Coach"${normSel.toLowerCase() === 'all coach' ? ' selected' : ''}>All Coach</option>`;
+    coaches.forEach(c => {
+        const isSel = normSel.toLowerCase() === String(c).trim().toLowerCase();
+        html += `<option value="${escapeHtml(c)}"${isSel ? ' selected' : ''}>${escapeHtml(c.toUpperCase())}</option>`;
+    });
+    if (normSel && normSel.toLowerCase() !== 'all coach' && !coaches.some(c => c.toLowerCase() === normSel.toLowerCase())) {
+        html += `<option value="${escapeHtml(normSel)}" selected>${escapeHtml(normSel.toUpperCase())}</option>`;
+    }
+    return html;
+}
+
+function hasAnyBaDraftContent() {
+    return (baState.rows || []).some(r =>
+        Boolean(r.coachNo || r.remarks || r.before.dataUrl || r.before.fileId || r.after.dataUrl || r.after.fileId)
+    );
+}
+
+async function tryAutoRestoreBaCacheIfEmpty() {
+    if (!hasAnyBaDraftContent()) {
+        await restoreBaSessionFromCache();
+    }
+}
+
+function handleBaRakeOrTrainChange() {
+    renderBeforeAfterRows();
+    tryAutoRestoreBaCacheIfEmpty();
+}
+window.handleBaRakeOrTrainChange = handleBaRakeOrTrainChange;
+
+function handleBaTrainChange() {
+    tryAutoRestoreBaCacheIfEmpty();
+}
+window.handleBaTrainChange = handleBaTrainChange;
+
+function addBeforeAfterRow() {
+    baState.rows.push(createEmptyBaRow(baState.rows.length));
+    renderBeforeAfterRows();
+    saveBaSessionCache();
+}
+window.addBeforeAfterRow = addBeforeAfterRow;
+
+function removeBeforeAfterRow(idx) {
+    if (baState.rows.length <= 1) {
+        baState.rows[0] = createEmptyBaRow(0);
+    } else {
+        baState.rows.splice(idx, 1);
+    }
+    renderBeforeAfterRows();
+    saveBaSessionCache();
+}
+window.removeBeforeAfterRow = removeBeforeAfterRow;
+
+function updateBaRowField(idx, field, value) {
+    if (!baState.rows[idx]) return;
+    baState.rows[idx][field] = value;
+    saveBaSessionCache();
+}
+window.updateBaRowField = updateBaRowField;
+
+function renderBaSlotHtml(rowIdx, side) {
+    const row = baState.rows[rowIdx];
+    const slot = row ? row[side] : createEmptyBaPhotoSlot();
+    const isBefore = side === 'before';
+    const title = isBefore ? '1. Before Cleaning Photo' : '2. After Cleaning Photo';
+    const accentColor = isBefore ? '#fbbf24' : '#34d399';
+    const captureLabel = isBefore ? '📷 Capture Before Photo' : '📷 Capture After Photo';
+
+    const sizeKbText = slot.sizeKb ? ` (${slot.sizeKb} KB)` : '';
+    let statusChip = '';
+    if (slot.loading) {
+        statusChip = '<span class="ba-status-chip" style="background: rgba(56, 189, 248, 0.16); color: #38bdf8;">⏳ Loading...</span>';
+    } else if (slot.expired) {
+        statusChip = '<span class="ba-status-chip" style="background: rgba(248, 113, 113, 0.16); color: #fca5a5;">⚠️ Deleted (&gt;3 days)</span>';
+    } else if (slot.fileId && slot.dataUrl) {
+        const tag = slot.fromCache ? '☁️⚡ Cached' : '☁️ Saved';
+        statusChip = `<span class="ba-status-chip" style="background: rgba(16, 185, 129, 0.18); color: #34d399;">${tag}${sizeKbText}</span>`;
+    } else if (slot.dataUrl) {
+        statusChip = `<span class="ba-status-chip" style="background: rgba(251, 191, 36, 0.18); color: #fbbf24;">⚡ Ready${sizeKbText}</span>`;
+    }
+
+    let thumbHtml = '';
+    if (slot.dataUrl) {
+        thumbHtml = `
+            <div class="ba-thumb-box">
+                <img src="${slot.dataUrl}" alt="${escapeHtml(title)}" onclick="previewBaPhoto(${rowIdx}, '${side}')" title="Tap to preview / rotate">
+                <button type="button" class="ba-thumb-remove" onclick="clearBaPhoto(${rowIdx}, '${side}')" title="Remove photo">✕</button>
+            </div>
+        `;
+    } else if (slot.loading) {
+        thumbHtml = `
+            <div class="ba-thumb-box" style="color: #38bdf8; font-size: 0.78rem;">
+                Loading photo from Google Drive...
+            </div>
+        `;
+    } else if (slot.expired) {
+        thumbHtml = `
+            <div class="ba-thumb-box" style="color: #fca5a5; font-size: 0.76rem; padding: 0.5rem; text-align: center;">
+                Photo automatically deleted after 3 days. Capture again if needed.
+            </div>
+        `;
+    }
+
+    return `
+        <div class="ba-photo-slot">
+            <div class="ba-slot-title">
+                <span style="color: ${accentColor};">${title}</span>
+                ${statusChip}
+            </div>
+            <div class="ba-slot-actions">
+                <button type="button" class="ba-capture-btn"
+                    style="${isBefore ? 'border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.14); color: #fde68a;' : ''}"
+                    onclick="document.getElementById('baCamera_${side}_${rowIdx}').click()">
+                    ${captureLabel}
+                </button>
+                <button type="button" class="ba-gallery-btn"
+                    onclick="document.getElementById('baGallery_${side}_${rowIdx}').click()"
+                    title="Choose from phone gallery">
+                    🖼️ Gallery
+                </button>
+            </div>
+            <input type="file" id="baCamera_${side}_${rowIdx}" accept="image/*" capture="environment" style="display: none;"
+                onchange="handleBaPhotoSelect(event, ${rowIdx}, '${side}')">
+            <input type="file" id="baGallery_${side}_${rowIdx}" accept="image/*" style="display: none;"
+                onchange="handleBaPhotoSelect(event, ${rowIdx}, '${side}')">
+            ${thumbHtml}
+        </div>
+    `;
+}
+
+function renderBeforeAfterRows() {
+    const container = document.getElementById('baRowsContainer');
+    const badge = document.getElementById('baRowCountBadge');
+    const rows = baState.rows || [];
+    if (badge) {
+        badge.textContent = `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`;
+    }
+    if (!container) return;
+
+    container.innerHTML = rows.map((r, idx) => `
+        <div class="ba-row-card" data-row-idx="${idx}">
+            <div class="ba-row-header">
+                <span class="defect-badge-index">#${idx + 1}</span>
+                <select class="form-control" aria-label="Coach Number Row ${idx + 1}"
+                    onchange="updateBaRowField(${idx}, 'coachNo', this.value)">
+                    ${buildBaCoachOptions(r.coachNo)}
+                </select>
+                <button type="button" class="defect-action-btn remove remove-btn"
+                    onclick="removeBeforeAfterRow(${idx})" title="Remove row">✕</button>
+            </div>
+            <input type="text" class="form-control" placeholder="Area / Remarks (optional, e.g. Toilet, Doorway, Floor)"
+                value="${escapeHtml(r.remarks || '')}"
+                oninput="updateBaRowField(${idx}, 'remarks', this.value)"
+                style="font-size: 0.84rem; padding: 0.45rem 0.65rem;">
+            <div class="ba-photos-grid">
+                ${renderBaSlotHtml(idx, 'before')}
+                ${renderBaSlotHtml(idx, 'after')}
+            </div>
+        </div>
+    `).join('');
+}
+
+async function handleBaPhotoSelect(event, rowIdx, side) {
+    const file = event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!baState.rows[rowIdx]) return;
+
+    Swal.fire({
+        title: 'Processing Photo...',
+        text: 'Optimizing photo for Google Drive upload & PDF...',
+        background: 'var(--surface)',
+        color: 'var(--text-main)',
+        allowOutsideClick: false,
+        didOpen: () => { Swal.showLoading(); }
+    });
+
+    try {
+        const { dataUrl, width, height, sizeBytes } = await resizeImageToDataUrl(file, 800, 0.62, 55 * 1024);
+        baState.rows[rowIdx][side] = {
+            fileId: '',
+            fileUrl: '',
+            dataUrl,
+            width,
+            height,
+            sizeKb: Math.max(1, Math.round((sizeBytes || estimateDataUrlBytes(dataUrl)) / 1024)),
+            name: file.name || `${side}_${rowIdx + 1}.jpg`,
+            loading: false,
+            expired: false
+        };
+        Swal.close();
+        renderBeforeAfterRows();
+        saveBaSessionCache();
+    } catch (err) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Photo Error',
+            text: err.message || 'Could not process selected photo.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+    } finally {
+        event.target.value = '';
+    }
+}
+window.handleBaPhotoSelect = handleBaPhotoSelect;
+
+function clearBaPhoto(rowIdx, side) {
+    if (!baState.rows[rowIdx]) return;
+    baState.rows[rowIdx][side] = createEmptyBaPhotoSlot();
+    renderBeforeAfterRows();
+    saveBaSessionCache();
+}
+window.clearBaPhoto = clearBaPhoto;
+
+function previewBaPhoto(rowIdx, side) {
+    const row = baState.rows[rowIdx];
+    const slot = row && row[side];
+    if (!slot || !slot.dataUrl) return;
+
+    const label = side === 'before' ? 'Before Cleaning Photo' : 'After Cleaning Photo';
+    Swal.fire({
+        title: `${label} (#${rowIdx + 1}${row.coachNo ? ' - ' + row.coachNo.toUpperCase() : ''})`,
+        html: `
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 0.75rem;">
+                <div style="display: flex; gap: 0.65rem; justify-content: center; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary" onclick="rotateBaPhoto(${rowIdx}, '${side}', -90)"
+                        style="padding: 0.5rem 0.9rem; font-size: 0.85rem; color: #38bdf8; border-color: rgba(56,189,248,0.6);">
+                        ↺ Rotate Left
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="rotateBaPhoto(${rowIdx}, '${side}', 90)"
+                        style="padding: 0.5rem 0.9rem; font-size: 0.85rem; color: #38bdf8; border-color: rgba(56,189,248,0.6);">
+                        ↻ Rotate Right
+                    </button>
+                </div>
+                <img id="baPreviewModalImg" src="${slot.dataUrl}" style="max-width: 100%; max-height: 60vh; border-radius: 0.5rem; object-fit: contain;">
+            </div>
+        `,
+        background: 'var(--surface)',
+        color: 'var(--text-main)',
+        confirmButtonText: 'Close',
+        confirmButtonColor: 'var(--primary)'
+    });
+}
+window.previewBaPhoto = previewBaPhoto;
+
+async function rotateBaPhoto(rowIdx, side, degrees) {
+    const slot = baState.rows[rowIdx] && baState.rows[rowIdx][side];
+    if (!slot || !slot.dataUrl) return;
+    try {
+        const rotated = await rotateImageDataUrl(slot.dataUrl, degrees, 0.62);
+        slot.dataUrl = rotated.dataUrl;
+        slot.width = rotated.width;
+        slot.height = rotated.height;
+        slot.sizeKb = Math.max(1, Math.round((rotated.sizeBytes || estimateDataUrlBytes(rotated.dataUrl)) / 1024));
+        slot.fileId = ''; // Force re-upload of rotated version when Save is clicked
+        slot.fileUrl = '';
+        const previewImg = document.getElementById('baPreviewModalImg');
+        if (previewImg) previewImg.src = rotated.dataUrl;
+        renderBeforeAfterRows();
+        saveBaSessionCache();
+    } catch (err) {
+        console.error('Rotate BA photo error:', err);
+    }
+}
+window.rotateBaPhoto = rotateBaPhoto;
+
+async function fetchBaDrivePhoto(rowIdx, side, fileId) {
+    const targetUrl = getBeforeAfterWebAppUrl();
+    if (!fileId) return;
+    const slot = baState.rows[rowIdx] && baState.rows[rowIdx][side];
+    if (!slot) return;
+
+    // 1. Check 7-day local device IndexedDB cache first for instant loading
+    const cached = await getBaCachedPhotoByFileId(fileId);
+    if (cached && cached.dataUrl) {
+        slot.dataUrl = cached.dataUrl;
+        slot.width = cached.width || 0;
+        slot.height = cached.height || 0;
+        slot.sizeKb = cached.sizeKb || Math.max(1, Math.round(estimateDataUrlBytes(cached.dataUrl) / 1024));
+        slot.expired = false;
+        slot.fromCache = true;
+        slot.loading = false;
+        renderBeforeAfterRows();
+        return;
+    }
+
+    if (!targetUrl) {
+        slot.loading = false;
+        renderBeforeAfterRows();
+        return;
+    }
+
+    slot.loading = true;
+    renderBeforeAfterRows();
+    try {
+        const url = `${targetUrl}?action=get_before_after_photo&password=${encodeURIComponent(currentPassword)}&fileId=${encodeURIComponent(fileId)}`;
+        const resp = await fetch(url);
+        const res = await resp.json();
+        if (res.status === 'success' && res.dataUrl) {
+            slot.dataUrl = res.dataUrl;
+            slot.sizeKb = Math.max(1, Math.round(estimateDataUrlBytes(res.dataUrl) / 1024));
+            slot.expired = false;
+            slot.fromCache = false;
+            // Measure dimensions cleanly
+            await new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => {
+                    slot.width = img.width;
+                    slot.height = img.height;
+                    resolve();
+                };
+                img.onerror = resolve;
+                img.src = res.dataUrl;
+            });
+            await cacheBaPhotoByFileId(fileId, slot);
+        } else if (res.expired || res.status === 'expired') {
+            slot.expired = true;
+            slot.dataUrl = '';
+        }
+    } catch (e) {
+        console.warn('Could not load BA photo from Drive:', e);
+    } finally {
+        slot.loading = false;
+        renderBeforeAfterRows();
+    }
+}
+
+async function loadBeforeAfterSession() {
+    await cleanupExpiredBaCache();
+    const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
+    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
+    const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
+    const statusEl = document.getElementById('baLoadStatus');
+    const btn = document.getElementById('baLoadBtn');
+    const btnText = btn?.querySelector('span');
+    const spinner = btn?.querySelector('.spinner');
+
+    if (!dateVal || !rakeVal || !trainVal) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Missing Details',
+            text: 'Please select Date, Rake Number (IC2015 / IC2021), and Train Number (20661 / 26651).',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return;
+    }
+
+    const targetUrl = getBeforeAfterWebAppUrl();
+    if (!targetUrl) {
+        const box = document.getElementById('baWebAppConfigBox');
+        if (box) box.style.display = 'block';
+        Swal.fire({
+            icon: 'info',
+            title: 'Before-After Web App URL Needed',
+            text: 'Deploy appscript_before_after.js as a Web App and paste the /exec URL in the configuration box above.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Loading Saved Entries...';
+    if (spinner) spinner.classList.remove('hidden');
+    if (statusEl) {
+        statusEl.textContent = `Checking saved entries for ${rakeVal} / ${trainVal} on ${dateVal}...`;
+        statusEl.style.color = '#38bdf8';
+    }
+
+    try {
+        const url = `${targetUrl}?action=get_before_after&password=${encodeURIComponent(currentPassword)}&date=${encodeURIComponent(dateVal)}&rake=${encodeURIComponent(rakeVal)}&train=${encodeURIComponent(trainVal)}`;
+        const resp = await fetch(url);
+        const result = await resp.json();
+
+        if (result.status === 'unauthorized') {
+            throw new Error('Password rejected by appscript_before_after.js (check "pass" sheet A2 or default 1234).');
+        }
+        if (result.status !== 'success') {
+            throw new Error(result.message || 'Could not load Before-After entries');
+        }
+
+        const sseInp = document.getElementById('baSseInput');
+        const supInp = document.getElementById('baSupervisorInput');
+        if (result.basic) {
+            if (sseInp && result.basic.SseName) sseInp.value = result.basic.SseName;
+            if (supInp && result.basic.SupervisorName) supInp.value = result.basic.SupervisorName;
+        }
+
+        const loadedRows = Array.isArray(result.rows) ? result.rows : [];
+        if (loadedRows.length > 0) {
+            baState.rows = loadedRows.map((item, idx) => ({
+                rowId: String(item.RowId || `BA_${Date.now()}_${idx}`),
+                coachNo: String(item.CoachNo || '').trim(),
+                remarks: String(item.Remarks || '').trim(),
+                before: {
+                    ...createEmptyBaPhotoSlot(),
+                    fileId: String(item.BeforePhotoFileId || '').trim(),
+                    fileUrl: String(item.BeforePhotoUrl || '').trim(),
+                    loading: Boolean(item.BeforePhotoFileId)
+                },
+                after: {
+                    ...createEmptyBaPhotoSlot(),
+                    fileId: String(item.AfterPhotoFileId || '').trim(),
+                    fileUrl: String(item.AfterPhotoUrl || '').trim(),
+                    loading: Boolean(item.AfterPhotoFileId)
+                }
+            }));
+            renderBeforeAfterRows();
+
+            const photoFetches = [];
+            baState.rows.forEach((r, idx) => {
+                if (r.before.fileId) photoFetches.push(fetchBaDrivePhoto(idx, 'before', r.before.fileId));
+                if (r.after.fileId) photoFetches.push(fetchBaDrivePhoto(idx, 'after', r.after.fileId));
+            });
+            if (statusEl) {
+                statusEl.textContent = `✓ Loaded ${loadedRows.length} row(s) — add After cleaning photos and click Save or Generate PDF.`;
+                statusEl.style.color = '#10b981';
+            }
+            if (photoFetches.length > 0) {
+                Promise.all(photoFetches);
+            }
+        } else {
+            const restored = await restoreBaSessionFromCache();
+            if (!restored) {
+                baState.rows = [createEmptyBaRow(0)];
+                renderBeforeAfterRows();
+                if (statusEl) {
+                    statusEl.textContent = `No previous Before-After entries found for ${rakeVal} / ${trainVal} on ${dateVal}. Add new rows below.`;
+                    statusEl.style.color = 'var(--text-muted)';
+                }
+            }
+        }
+    } catch (err) {
+        if (statusEl) {
+            statusEl.textContent = 'Load failed: ' + (err.message || 'Network error');
+            statusEl.style.color = '#f87171';
+        }
+        Swal.fire({
+            icon: 'error',
+            title: 'Load Failed',
+            text: err.message || 'Could not load Before-After data.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = '🔍 Load Saved Entries (Resume / Add After Photos)';
+        if (spinner) spinner.classList.add('hidden');
+    }
+}
+window.loadBeforeAfterSession = loadBeforeAfterSession;
+
+async function saveBeforeAfterToDrive(silentSuccess = false) {
+    const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
+    const sseVal = document.getElementById('baSseInput')?.value.trim() || '';
+    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
+    const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
+    const supVal = document.getElementById('baSupervisorInput')?.value.trim() || '';
+
+    if (!dateVal || !sseVal || !rakeVal || !trainVal) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Missing Details',
+            text: 'Please enter Date, SSE Name, Rake Number, and Train Number before saving.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return false;
+    }
+
+    const activeRows = (baState.rows || []).filter(r =>
+        Boolean(r.coachNo || r.remarks || r.before.dataUrl || r.before.fileId || r.after.dataUrl || r.after.fileId)
+    );
+    if (activeRows.length === 0) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Nothing to Save',
+            text: 'Please select a Coach Number or capture at least one Before/After photo.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return false;
+    }
+
+    const targetUrl = getBeforeAfterWebAppUrl();
+    if (!targetUrl) {
+        const box = document.getElementById('baWebAppConfigBox');
+        if (box) box.style.display = 'block';
+        Swal.fire({
+            icon: 'info',
+            title: 'Before-After Web App URL Required',
+            text: 'Please deploy appscript_before_after.js as a Web App and paste its /exec URL in the ⚙️ Script URL box at the top.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return false;
+    }
+
+    const btn = document.getElementById('baSaveBtn');
+    const btnText = btn?.querySelector('span');
+    const spinner = btn?.querySelector('.spinner');
+    const saveStatus = document.getElementById('baSaveStatus');
+
+    if (btn) btn.disabled = true;
+    if (spinner) spinner.classList.remove('hidden');
+
+    try {
+        // Count pending photo uploads so user gets accurate progress
+        const pendingUploads = [];
+        activeRows.forEach((r, idx) => {
+            if (r.before.dataUrl && !r.before.fileId) pendingUploads.push({ row: r, idx, side: 'before' });
+            if (r.after.dataUrl && !r.after.fileId) pendingUploads.push({ row: r, idx, side: 'after' });
+        });
+
+        for (let i = 0; i < pendingUploads.length; i++) {
+            const job = pendingUploads[i];
+            const progressMsg = `Uploading photo ${i + 1} of ${pendingUploads.length} to Google Drive...`;
+            if (btnText) btnText.textContent = progressMsg;
+            if (saveStatus) {
+                saveStatus.textContent = progressMsg;
+                saveStatus.style.color = '#38bdf8';
+            }
+
+            const cleanCoach = (job.row.coachNo || 'Coach').replace(/\s+/g, '_');
+            const sideTag = job.side === 'before' ? 'BEFORE' : 'AFTER';
+            const fileName = `${dateVal}_${rakeVal}_${trainVal}_${cleanCoach}_${sideTag}_row${job.idx + 1}.jpg`;
+
+            const upResp = await fetch(targetUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    action: 'upload_before_after_photo',
+                    password: currentPassword,
+                    fileName: fileName,
+                    dataUrl: job.row[job.side].dataUrl
+                })
+            });
+            const upRes = await upResp.json();
+            if (upRes.status === 'unauthorized') {
+                throw new Error('Password rejected by appscript_before_after.js');
+            }
+            if (upRes.status !== 'success' || !upRes.fileId) {
+                throw new Error(upRes.message || `Failed uploading ${sideTag} photo for row #${job.idx + 1}`);
+            }
+            job.row[job.side].fileId = upRes.fileId;
+            job.row[job.side].fileUrl = upRes.fileUrl || '';
+        }
+
+        if (btnText) btnText.textContent = 'Saving Sheet Record...';
+        if (saveStatus) {
+            saveStatus.textContent = 'Updating Google Sheet ("Before After Data")...';
+            saveStatus.style.color = '#38bdf8';
+        }
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+        const saveResp = await fetch(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                action: 'save_before_after',
+                password: currentPassword,
+                basic: {
+                    Date: dateVal,
+                    RakeNo: rakeVal,
+                    TrainNo: trainVal,
+                    SseName: sseVal,
+                    SupervisorName: supVal,
+                    Timestamp: timestamp
+                },
+                rows: activeRows.map(r => ({
+                    RowId: r.rowId,
+                    CoachNo: r.coachNo || '',
+                    Remarks: r.remarks || '',
+                    BeforePhotoFileId: r.before.fileId || '',
+                    BeforePhotoUrl: r.before.fileUrl || '',
+                    AfterPhotoFileId: r.after.fileId || '',
+                    AfterPhotoUrl: r.after.fileUrl || ''
+                }))
+            })
+        });
+        const saveRes = await saveResp.json();
+        if (saveRes.status !== 'success') {
+            throw new Error(saveRes.message || 'Could not save Before-After sheet record');
+        }
+
+        renderBeforeAfterRows();
+        await saveBaSessionCache();
+        const uploadedText = pendingUploads.length > 0 ? ` (${pendingUploads.length} photo(s) uploaded to Drive)` : '';
+        if (saveStatus) {
+            saveStatus.textContent = `✓ Saved ${activeRows.length} row(s) to Drive & Sheet${uploadedText}. Drive auto-deletes in 3 days; device cache kept for 7 days.`;
+            saveStatus.style.color = '#10b981';
+        }
+
+        if (!silentSuccess) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Saved to Google Drive!',
+                html: `Saved <strong>${activeRows.length}</strong> row(s)${uploadedText}.<br><span style="font-size:0.82rem;color:var(--text-muted);">Drive folder auto-cleans photos after 3 days.</span>`,
+                background: 'var(--surface)',
+                color: 'var(--text-main)',
+                confirmButtonColor: '#10b981'
+            });
+        }
+        return true;
+    } catch (err) {
+        if (saveStatus) {
+            saveStatus.textContent = 'Save failed: ' + (err.message || 'Network error');
+            saveStatus.style.color = '#f87171';
+        }
+        Swal.fire({
+            icon: 'error',
+            title: 'Save Failed',
+            text: err.message || 'Could not save photos to Google Drive.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return false;
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = '💾 Save All Photos to Google Drive & Sheet';
+        if (spinner) spinner.classList.add('hidden');
+    }
+}
+window.saveBeforeAfterToDrive = saveBeforeAfterToDrive;
+
+async function generateBeforeAfterPdf() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        Swal.fire({
+            icon: 'error',
+            title: 'PDF Library Not Loaded',
+            text: 'Please check your internet connection and refresh the app.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return;
+    }
+
+    const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
+    const sseVal = document.getElementById('baSseInput')?.value.trim() || '';
+    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
+    const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
+    const supVal = document.getElementById('baSupervisorInput')?.value.trim() || '';
+
+    if (!dateVal || !sseVal || !rakeVal || !trainVal) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Missing Details',
+            text: 'Please enter Date, SSE Name, Rake Number, and Train Number before generating the PDF.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return;
+    }
+
+    const rows = (baState.rows || []).filter(r =>
+        Boolean(r.coachNo || r.remarks || r.before.dataUrl || r.before.fileId || r.after.dataUrl || r.after.fileId)
+    );
+    if (rows.length === 0) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'No Rows Added',
+            text: 'Please add at least one coach row / photo before generating the PDF.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+        return;
+    }
+
+    const btn = document.getElementById('baPdfBtn');
+    const btnText = btn?.querySelector('span');
+    const spinner = btn?.querySelector('.spinner');
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Generating PDF...';
+    if (spinner) spinner.classList.remove('hidden');
+
+    Swal.fire({
+        title: 'Generating Before-After PDF...',
+        text: 'Preparing photos and layout...',
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        background: 'var(--surface)',
+        color: 'var(--text-main)',
+        didOpen: () => { Swal.showLoading(); }
+    });
+
+    try {
+        // Ensure any Drive-backed photos that haven't finished downloading are loaded before PDF generation
+        const pendingFetches = [];
+        rows.forEach(r => {
+            const realIdx = baState.rows.indexOf(r);
+            if (realIdx !== -1) {
+                if (r.before.fileId && !r.before.dataUrl && !r.before.expired) {
+                    pendingFetches.push(fetchBaDrivePhoto(realIdx, 'before', r.before.fileId));
+                }
+                if (r.after.fileId && !r.after.dataUrl && !r.after.expired) {
+                    pendingFetches.push(fetchBaDrivePhoto(realIdx, 'after', r.after.fileId));
+                }
+            }
+        });
+        if (pendingFetches.length > 0) {
+            await Promise.all(pendingFetches);
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const marginX = 12;
+        const contentWidth = pageWidth - marginX * 2;
+        const cleanStr = (s) => String(s || '').replace(/[\u00A0\u202F\u200B]/g, ' ').trim();
+
+        const hasVfsRoboto = Boolean(window.pdfMake && window.pdfMake.vfs && window.pdfMake.vfs['Roboto-Regular.ttf']);
+        let fontName = 'helvetica';
+        if (hasVfsRoboto) {
+            try {
+                doc.addFileToVFS('Roboto-Regular.ttf', window.pdfMake.vfs['Roboto-Regular.ttf']);
+                doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+                if (window.pdfMake.vfs['Roboto-Medium.ttf']) {
+                    doc.addFileToVFS('Roboto-Medium.ttf', window.pdfMake.vfs['Roboto-Medium.ttf']);
+                    doc.addFont('Roboto-Medium.ttf', 'Roboto', 'bold');
+                }
+                fontName = 'Roboto';
+            } catch (e) {
+                fontName = 'helvetica';
+            }
+        }
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const generatedAt = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+        const drawHeader = () => {
+            doc.setFillColor(15, 23, 42);
+            doc.rect(0, 0, pageWidth, 23, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont(fontName, 'bold');
+            doc.setFontSize(13.5);
+            doc.text('VB APP - BEFORE & AFTER CLEANING REPORT', marginX, 11);
+            doc.setFont(fontName, 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(148, 163, 184);
+            doc.text(`SBC Coaching Depot  |  Generated: ${generatedAt}`, marginX, 17.5);
+        };
+
+        drawHeader();
+
+        doc.autoTable({
+            startY: 27,
+            margin: { left: marginX, right: marginX },
+            theme: 'grid',
+            styles: { font: fontName, fontSize: 8.5, cellPadding: 2.5 },
+            head: [['Date', 'Rake No', 'Train No', 'SSE Name', 'Cleaning Supervisor', 'Total Rows']],
+            body: [[
+                cleanStr(dateVal),
+                cleanStr(rakeVal),
+                cleanStr(trainVal),
+                cleanStr(sseVal),
+                cleanStr(supVal || '-'),
+                String(rows.length)
+            ]],
+            headStyles: {
+                font: fontName,
+                fillColor: [13, 148, 136],
+                textColor: 255,
+                fontStyle: 'bold'
+            },
+            bodyStyles: {
+                font: fontName,
+                textColor: [15, 23, 42],
+                fontStyle: 'bold'
+            }
+        });
+
+        let curY = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 45) + 6;
+        const gapX = 6;
+        const boxW = (contentWidth - gapX) / 2;
+        const imgBoxMaxH = 66;
+        const cardHeaderH = 8;
+        const boxTitleH = 7;
+
+        const drawPhotoInBox = (slot, boxX, boxY, boxWidth, maxImgH, labelText, accentRgb, emptyText) => {
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(203, 213, 225);
+            doc.roundedRect(boxX, boxY, boxWidth, boxTitleH + maxImgH + 4, 1.5, 1.5, 'FD');
+
+            doc.setFillColor(accentRgb[0], accentRgb[1], accentRgb[2]);
+            doc.rect(boxX, boxY, boxWidth, boxTitleH, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont(fontName, 'bold');
+            doc.setFontSize(8.5);
+            doc.text(labelText, boxX + 3, boxY + 4.9);
+
+            const innerX = boxX + 2;
+            const innerY = boxY + boxTitleH + 2;
+            const innerW = boxWidth - 4;
+            const innerH = maxImgH;
+
+            if (slot && slot.dataUrl) {
+                let iw = slot.width || 4;
+                let ih = slot.height || 3;
+                if ((!slot.width || !slot.height)) {
+                    try {
+                        const props = doc.getImageProperties(slot.dataUrl);
+                        if (props && props.width && props.height) {
+                            iw = props.width;
+                            ih = props.height;
+                        }
+                    } catch (e) { }
+                }
+                const ratio = (iw > 0 && ih > 0) ? (iw / ih) : (4 / 3);
+                let drawW = innerW;
+                let drawH = drawW / ratio;
+                if (drawH > innerH) {
+                    drawH = innerH;
+                    drawW = drawH * ratio;
+                }
+                const offsetX = innerX + (innerW - drawW) / 2;
+                const offsetY = innerY + (innerH - drawH) / 2;
+                doc.addImage(slot.dataUrl, 'JPEG', offsetX, offsetY, drawW, drawH);
+            } else {
+                doc.setTextColor(100, 116, 139);
+                doc.setFont(fontName, 'normal');
+                doc.setFontSize(8.5);
+                doc.text(emptyText, boxX + boxWidth / 2, innerY + innerH / 2, { align: 'center' });
+            }
+        };
+
+        rows.forEach((r, idx) => {
+            const totalCardH = cardHeaderH + boxTitleH + imgBoxMaxH + 9;
+            if (curY + totalCardH > pageHeight - 14) {
+                doc.addPage();
+                drawHeader();
+                curY = 28;
+            }
+
+            // Row header bar
+            doc.setFillColor(30, 41, 59);
+            doc.roundedRect(marginX, curY, contentWidth, cardHeaderH, 1.5, 1.5, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont(fontName, 'bold');
+            doc.setFontSize(9);
+            const coachText = r.coachNo ? cleanStr(r.coachNo).toUpperCase() : 'Coach Not Selected';
+            const remarksText = r.remarks ? `  |  ${cleanStr(r.remarks)}` : '';
+            doc.text(`#${idx + 1}  |  Coach: ${coachText}${remarksText}`, marginX + 3.5, curY + 5.4);
+
+            const boxesY = curY + cardHeaderH + 2.5;
+            drawPhotoInBox(
+                r.before,
+                marginX,
+                boxesY,
+                boxW,
+                imgBoxMaxH,
+                'BEFORE CLEANING',
+                [217, 119, 6],
+                r.before && r.before.expired ? 'Expired (>3 days)' : 'No Before Photo'
+            );
+            drawPhotoInBox(
+                r.after,
+                marginX + boxW + gapX,
+                boxesY,
+                boxW,
+                imgBoxMaxH,
+                'AFTER CLEANING',
+                [5, 150, 105],
+                r.after && r.after.expired ? 'Expired (>3 days)' : 'Pending After Photo'
+            );
+
+            curY = boxesY + boxTitleH + imgBoxMaxH + 8;
+        });
+
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let p = 1; p <= totalPages; p++) {
+            doc.setPage(p);
+            doc.setFont(fontName, 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(100, 116, 139);
+            doc.text('VB APP  |  SBC Coaching Depot', marginX, pageHeight - 7);
+            doc.text(`Page ${p} of ${totalPages}`, pageWidth - marginX, pageHeight - 7, { align: 'right' });
+        }
+
+        const safeRake = rakeVal.replace(/[^a-zA-Z0-9_-]+/g, '-');
+        const safeTrain = trainVal.replace(/[^a-zA-Z0-9_-]+/g, '-');
+        const safeDate = dateVal.replace(/[^a-zA-Z0-9_-]+/g, '-');
+        const fileName = `Before_After_${safeRake}_${safeTrain}_${safeDate}.pdf`;
+        const pdfBlob = doc.output('blob');
+        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+        generatedPdfState.blob = pdfBlob;
+        generatedPdfState.file = pdfFile;
+        generatedPdfState.fileName = fileName;
+        generatedPdfState.summaryText =
+            `VB APP - Before & After Cleaning Report\nDate: ${dateVal}\nRake: ${rakeVal}  |  Train: ${trainVal}\nSSE: ${sseVal}${supVal ? '\nCleaning Supervisor: ' + supVal : ''}\nRows: ${rows.length}`;
+
+        Swal.close();
+        openGeneratedPdfPreview(fileName, pdfBlob);
+    } catch (err) {
+        Swal.close();
+        Swal.fire({
+            icon: 'error',
+            title: 'PDF Generation Failed',
+            text: err.message || 'Could not generate Before-After PDF.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)'
+        });
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = '📄 Generate PDF (Share & Download)';
+        if (spinner) spinner.classList.add('hidden');
+    }
+}
+window.generateBeforeAfterPdf = generateBeforeAfterPdf;
