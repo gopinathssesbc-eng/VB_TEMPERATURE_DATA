@@ -37,7 +37,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="shortcut icon" href="icons/favicon.png">
 
-    <link rel="stylesheet" href="style.css?v=6.7">
+    <link rel="stylesheet" href="style.css?v=6.8">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- PDF.js Text Layer CSS -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css">
@@ -70,7 +70,7 @@
             <p id="passwordError" class="error-message hidden">Incorrect password. Try again.</p>
             <div
                 style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
-                v 6.7
+                v 6.8
             </div>
         </div>
     </div>
@@ -404,7 +404,7 @@
         </main>
         <div
             style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
-            v 6.7
+            v 6.8
         </div>
     </div>
 
@@ -495,7 +495,7 @@
         </div>
         <div
             style="text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
-            v 6.7 &bull; AMC Mode
+            v 6.8 &bull; AMC Mode
         </div>
     </div>
 
@@ -1276,26 +1276,10 @@
                         </div>
                     </div>
 
-                    <div class="maint-form-grid">
+                    <div class="maint-form-grid" style="margin-bottom: 0.75rem;">
                         <div class="form-group" style="margin-bottom: 0;">
                             <label for="baDateInput">Date <span style="color: #ef4444;">*</span></label>
                             <input type="text" id="baDateInput" placeholder="DD-MM-YYYY" required>
-                        </div>
-
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="baSseInput">SSE Name <span style="color: #ef4444;">*</span></label>
-                            <input type="text" id="baSseInput" placeholder="Enter SSE Name" required>
-                        </div>
-                    </div>
-
-                    <div class="maint-form-grid" style="margin-top: 0.6rem;">
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="baRakeSelect">Rake Number <span style="color: #ef4444;">*</span></label>
-                            <select id="baRakeSelect" required onchange="handleBaRakeOrTrainChange()">
-                                <option value="">-- Select Rake --</option>
-                                <option value="IC2015">IC2015</option>
-                                <option value="IC2021">IC2021</option>
-                            </select>
                         </div>
 
                         <div class="form-group" style="margin-bottom: 0;">
@@ -1308,55 +1292,51 @@
                         </div>
                     </div>
 
-                    <div class="form-group" style="margin-top: 0.6rem; margin-bottom: 0.75rem;">
-                        <label for="baSupervisorInput">Cleaning Supervisor Name <span
-                                style="font-weight: 400; color: var(--text-muted);">(for After photos)</span></label>
-                        <input type="text" id="baSupervisorInput" placeholder="Enter Cleaning Supervisor Name (optional)">
-                    </div>
-
                     <button type="button" id="baLoadBtn" class="load-btn" onclick="loadBeforeAfterSession()">
-                        <span>🔍 Load Saved Entries (Resume / Add After Photos)</span>
+                        <span>🔍 Load</span>
                         <div class="spinner hidden" style="width: 1.1rem; height: 1.1rem; border-width: 2px;"></div>
                     </button>
                     <div id="baLoadStatus" class="load-status"></div>
                 </section>
 
-                <!-- Before - After Rows Section -->
-                <section class="metadata-section" id="baRowsSection" style="margin-top: 1.15rem;">
-                    <div
-                        style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
-                        <div>
-                            <h2 style="margin: 0; font-size: 1.05rem; color: var(--text-main);">Before &amp; After
-                                Cleaning Photos</h2>
-                            <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Select coach,
-                                capture Before photo (SSE) and After photo (Supervisor)</p>
+                <div id="baContentWrapper" style="display: none;">
+                    <!-- Before - After Rows Section -->
+                    <section class="metadata-section" id="baRowsSection" style="margin-top: 1.15rem;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
+                            <div>
+                                <h2 style="margin: 0; font-size: 1.05rem; color: var(--text-main);">Before &amp; After
+                                    Cleaning Photos</h2>
+                                <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Select
+                                    coach, capture Before and After cleaning photos</p>
+                            </div>
+                            <span id="baRowCountBadge" class="section-count-badge">1 row</span>
                         </div>
-                        <span id="baRowCountBadge" class="section-count-badge">1 row</span>
+
+                        <div id="baRowsContainer" class="ba-rows-container">
+                            <!-- JS renders Before/After row cards here -->
+                        </div>
+
+                        <button type="button" class="add-btn" onclick="addBeforeAfterRow()" style="margin-top: 0.65rem;">
+                            <span>➕ Add Another Row</span>
+                        </button>
+                    </section>
+
+                    <!-- Bottom Save & Generate PDF Actions -->
+                    <div style="margin-top: 1.15rem; display: flex; flex-direction: column; gap: 0.7rem;">
+                        <button type="button" id="baSaveBtn" class="submit-btn" onclick="saveBeforeAfterToDrive()">
+                            <span>SAVE</span>
+                            <div class="spinner hidden"></div>
+                        </button>
+
+                        <button type="button" id="baPdfBtn" class="submit-btn" onclick="generateBeforeAfterPdf()"
+                            style="background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%); box-shadow: 0 4px 15px rgba(13, 148, 136, 0.35);">
+                            <span>📄 Generate PDF (Share &amp; Download)</span>
+                            <div class="spinner hidden"></div>
+                        </button>
+
+                        <div id="baSaveStatus" style="font-size: 0.85rem; text-align: center;"></div>
                     </div>
-
-                    <div id="baRowsContainer" class="ba-rows-container">
-                        <!-- JS renders Before/After row cards here -->
-                    </div>
-
-                    <button type="button" class="add-btn" onclick="addBeforeAfterRow()" style="margin-top: 0.65rem;">
-                        <span>➕ Add Another Row</span>
-                    </button>
-                </section>
-
-                <!-- Bottom Save & Generate PDF Actions -->
-                <div style="margin-top: 1.15rem; display: flex; flex-direction: column; gap: 0.7rem;">
-                    <button type="button" id="baSaveBtn" class="submit-btn" onclick="saveBeforeAfterToDrive()">
-                        <span>💾 Save All Photos to Google Drive &amp; Sheet</span>
-                        <div class="spinner hidden"></div>
-                    </button>
-
-                    <button type="button" id="baPdfBtn" class="submit-btn" onclick="generateBeforeAfterPdf()"
-                        style="background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%); box-shadow: 0 4px 15px rgba(13, 148, 136, 0.35);">
-                        <span>📄 Generate PDF (Share &amp; Download)</span>
-                        <div class="spinner hidden"></div>
-                    </button>
-
-                    <div id="baSaveStatus" style="font-size: 0.85rem; text-align: center;"></div>
                 </div>
 
                 <div style="text-align: center; margin-top: 1.5rem; padding-bottom: 1rem;">
@@ -2343,7 +2323,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <!-- Main Logic -->
-    <script src="app.js?v=6.7"></script>
+    <script src="app.js?v=6.8"></script>
 </body>
 
 </html>

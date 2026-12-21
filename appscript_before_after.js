@@ -23,7 +23,8 @@ const BEFORE_AFTER_CONFIG = {
   PHOTO_RETENTION_DAYS: 3,
   SHEET_NAME: "Before After Data",
   TIMEZONE: "Asia/Kolkata",
-  DEFAULT_PASSWORD: "1234"
+  DEFAULT_PASSWORD: "1234",
+  BEFORE_AFTER_ONLY_PASSWORD: "2222"
 };
 
 // Run ONCE inside Apps Script editor to authorize Drive + Trigger permissions
@@ -82,14 +83,17 @@ function getSheetCaseInsensitive_(ss, targetName) {
 }
 
 function checkBeforeAfterPassword_(providedPassword) {
+  const cleanProvided = String(providedPassword || "").trim();
+  if (!cleanProvided) return false;
   const ss = getBeforeAfterSpreadsheet_();
   const passSheet = getSheetCaseInsensitive_(ss, "pass");
-  const cleanProvided = String(providedPassword || "").trim();
   if (!passSheet) {
-    return cleanProvided === BEFORE_AFTER_CONFIG.DEFAULT_PASSWORD;
+    return cleanProvided === BEFORE_AFTER_CONFIG.DEFAULT_PASSWORD ||
+      cleanProvided === BEFORE_AFTER_CONFIG.BEFORE_AFTER_ONLY_PASSWORD;
   }
-  const actualPassword = String(passSheet.getRange("A2").getValue() || "").trim();
-  return cleanProvided !== "" && cleanProvided === actualPassword;
+  const mainPassword = String(passSheet.getRange("A2").getValue() || "").trim() || BEFORE_AFTER_CONFIG.DEFAULT_PASSWORD;
+  const baOnlyPassword = String(passSheet.getRange("A5").getValue() || "").trim() || BEFORE_AFTER_CONFIG.BEFORE_AFTER_ONLY_PASSWORD;
+  return cleanProvided === mainPassword || cleanProvided === baOnlyPassword;
 }
 
 function formatDateDdMmYyyy_(val, ss) {

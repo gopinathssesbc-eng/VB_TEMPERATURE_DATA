@@ -272,12 +272,28 @@ function doCloseGeneratedPdfPreview() {
     }
 }
 
+function applyMenuRoleVisibility() {
+    const items = document.querySelectorAll('#menuScreen .menu-grid > *');
+    items.forEach(el => {
+        if (el.id === 'installAppBtn') {
+            if (currentAuthRole === 'before_after') el.style.display = 'none';
+            return;
+        }
+        if (currentAuthRole === 'before_after') {
+            el.style.display = (el.id === 'btnBeforeAfter') ? '' : 'none';
+        } else {
+            el.style.display = '';
+        }
+    });
+}
+
 function doBackToMenu() {
     hideAllScreens();
     if (currentAuthRole === 'amc') {
         const amcMenu = document.getElementById('amcMenuScreen');
         if (amcMenu) amcMenu.style.display = 'flex';
     } else {
+        applyMenuRoleVisibility();
         if (menuScreen) menuScreen.style.display = 'flex';
     }
 }
@@ -286,6 +302,7 @@ function logoutFromApp() {
     currentPassword = "";
     currentAuthRole = "main";
     appNavDepth = 0;
+    applyMenuRoleVisibility();
     document.body.classList.remove('logged-in');
     hideAllScreens();
     if (passwordInput) {
@@ -2586,6 +2603,7 @@ passwordForm.addEventListener('submit', async (e) => {
         const result = await response.json();
 
         const isAmcLogin = (result.status === "success" && result.role === "amc") || (enteredTrimmed === "1111");
+        const isBeforeAfterLogin = (result.status === "success" && result.role === "before_after") || (enteredTrimmed === "2222");
 
         if (isAmcLogin) {
             currentPassword = enteredTrimmed;
@@ -2597,11 +2615,20 @@ passwordForm.addEventListener('submit', async (e) => {
             initAppHistory();
             if (typeof fetchMaintenanceCategories === 'function') fetchMaintenanceCategories();
             if (typeof fetchAmcCategories === 'function') fetchAmcCategories();
+        } else if (isBeforeAfterLogin) {
+            currentPassword = enteredTrimmed;
+            currentAuthRole = "before_after";
+            document.body.classList.add('logged-in');
+            hideAllScreens();
+            applyMenuRoleVisibility();
+            menuScreen.style.display = 'flex';
+            initAppHistory();
         } else if (result.status === "success") {
             currentPassword = enteredTrimmed;
             currentAuthRole = "main";
             document.body.classList.add('logged-in');
             hideAllScreens();
+            applyMenuRoleVisibility();
             menuScreen.style.display = 'flex'; // Go to menu instead of data entry
             initAppHistory();
             fetchDropdownData(); // Sync latest dropdown data from Google Sheets in background
@@ -2617,6 +2644,14 @@ passwordForm.addEventListener('submit', async (e) => {
             hideAllScreens();
             const amcMenu = document.getElementById('amcMenuScreen');
             if (amcMenu) amcMenu.style.display = 'flex';
+            initAppHistory();
+        } else if (String(enteredPassword || '').trim() === '2222') {
+            currentPassword = '2222';
+            currentAuthRole = 'before_after';
+            document.body.classList.add('logged-in');
+            hideAllScreens();
+            applyMenuRoleVisibility();
+            menuScreen.style.display = 'flex';
             initAppHistory();
         } else {
             passwordError.textContent = "Network error. Check connection.";
@@ -12642,10 +12677,53 @@ const BA_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/18Mp8_D0jPg9
 const BA_PHOTO_DB_NAME = 'VBBeforeAfterCacheDB';
 const BA_PHOTO_STORE_NAME = 'ba_photos_cache';
 const BA_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // Auto-delete local cache after 7 days
+const BA_TRAIN_TO_RAKE = {
+    '26651': 'IC2015',
+    '20661': 'IC2021'
+};
 
 let baState = {
-    rows: []
+    rows: [],
+    savedSignature: ''
 };
+
+function getBaRakeForTrain(trainVal) {
+    const cleanTrain = String(trainVal || '').trim();
+    return BA_TRAIN_TO_RAKE[cleanTrain] || '';
+}
+
+function getBaStateSignature() {
+    const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
+    const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
+    const activeRows = (baState.rows || []).filter(r =>
+        Boolean(r.coachNo || r.remarks || r.before.dataUrl || r.before.fileId || r.after.dataUrl || r.after.fileId)
+    );
+    return JSON.stringify({
+        date: dateVal,
+        train: trainVal,
+        rows: activeRows.map(r => ({
+            coachNo: String(r.coachNo || '').trim(),
+            remarks: String(r.remarks || '').trim(),
+            beforeId: String(r.before?.fileId || '').trim(),
+            beforeLen: (r.before && r.before.dataUrl) ? r.before.dataUrl.length : 0,
+            afterId: String(r.after?.fileId || '').trim(),
+            afterLen: (r.after && r.after.dataUrl) ? r.after.dataUrl.length : 0
+        }))
+    });
+}
+
+function isBaReadyForPdf() {
+    const activeRows = (baState.rows || []).filter(r =>
+        Boolean(r.coachNo || r.remarks || r.before.dataUrl || r.before.fileId || r.after.dataUrl || r.after.fileId)
+    );
+    if (activeRows.length === 0) return false;
+    // Every captured local photo must already be uploaded/saved to Google Drive
+    for (const r of activeRows) {
+        if (r.before?.dataUrl && !r.before?.fileId) return false;
+        if (r.after?.dataUrl && !r.after?.fileId) return false;
+    }
+    return Boolean(baState.savedSignature && baState.savedSignature === getBaStateSignature());
+}
 
 function openBaPhotoDb() {
     return new Promise((resolve) => {
@@ -12766,18 +12844,16 @@ async function getBaCachedPhotoByFileId(fileId) {
 
 function getBaSessionCacheKey() {
     const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
-    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
     const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
-    if (!dateVal || !rakeVal || !trainVal) return '';
+    const rakeVal = getBaRakeForTrain(trainVal);
+    if (!dateVal || !trainVal) return '';
     return `session_${dateVal}_${rakeVal}_${trainVal}`;
 }
 
 async function saveBaSessionCache() {
     const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
-    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
     const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
-    const sseVal = document.getElementById('baSseInput')?.value.trim() || '';
-    const supVal = document.getElementById('baSupervisorInput')?.value.trim() || '';
+    const rakeVal = getBaRakeForTrain(trainVal);
     const key = getBaSessionCacheKey();
     if (!key) return;
 
@@ -12813,8 +12889,7 @@ async function saveBaSessionCache() {
         date: dateVal,
         rake: rakeVal,
         train: trainVal,
-        sseName: sseVal,
-        supervisorName: supVal,
+        savedSignature: baState.savedSignature || '',
         rows: cleanRows,
         cachedAt: now
     };
@@ -12878,11 +12953,6 @@ async function restoreBaSessionFromCache() {
         return false;
     }
 
-    const sseInp = document.getElementById('baSseInput');
-    const supInp = document.getElementById('baSupervisorInput');
-    if (sseInp && !sseInp.value.trim() && rec.sseName) sseInp.value = rec.sseName;
-    if (supInp && !supInp.value.trim() && rec.supervisorName) supInp.value = rec.supervisorName;
-
     baState.rows = rec.rows.map((r, idx) => ({
         rowId: String(r.rowId || `BA_${Date.now()}_${idx}`),
         coachNo: String(r.coachNo || '').trim(),
@@ -12904,6 +12974,11 @@ async function restoreBaSessionFromCache() {
     }));
 
     renderBeforeAfterRows();
+    if (rec.savedSignature && rec.savedSignature === getBaStateSignature()) {
+        baState.savedSignature = rec.savedSignature;
+    } else {
+        baState.savedSignature = '';
+    }
     const loadStatus = document.getElementById('baLoadStatus');
     if (loadStatus) {
         loadStatus.textContent = `⚡ Restored ${baState.rows.length} row(s) instantly from device cache (auto-clears after 7 days).`;
@@ -13009,17 +13084,20 @@ function openBeforeAfter() {
                 allowInput: true,
                 theme: 'dark',
                 defaultDate: 'today',
-                onChange: [tryAutoRestoreBaCacheIfEmpty]
+                onChange: [handleBaContextChange]
             });
-            dateInput.addEventListener('change', tryAutoRestoreBaCacheIfEmpty);
-        } else if (dateInput._flatpickr && !dateInput.value) {
+            dateInput.addEventListener('change', handleBaContextChange);
+        } else if (dateInput._flatpickr) {
             dateInput._flatpickr.setDate(new Date(), false);
-        } else if (!dateInput.value) {
+        } else {
             const now = new Date();
             const pad = n => String(n).padStart(2, '0');
             dateInput.value = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}`;
         }
     }
+
+    const trainSel = document.getElementById('baTrainSelect');
+    if (trainSel) trainSel.value = '';
 
     const activeUrl = getBeforeAfterWebAppUrl();
     const urlInp = document.getElementById('baWebAppUrlInput');
@@ -13032,13 +13110,15 @@ function openBeforeAfter() {
         badge.style.color = activeUrl ? '#34d399' : 'var(--text-muted)';
     }
 
-    if (!Array.isArray(baState.rows) || baState.rows.length === 0) {
-        baState.rows = [createEmptyBaRow(0)];
-    }
+    baState.rows = [createEmptyBaRow(0)];
+    baState.savedSignature = '';
+
+    const contentWrapper = document.getElementById('baContentWrapper');
+    if (contentWrapper) contentWrapper.style.display = 'none';
 
     const loadStatus = document.getElementById('baLoadStatus');
-    if (loadStatus && !loadStatus.textContent) {
-        loadStatus.textContent = 'Enter Date, SSE Name, Rake No & Train No. Tap "Load Saved Entries" to resume or add After photos.';
+    if (loadStatus) {
+        loadStatus.textContent = 'Select Date & Train Number (20661 / 26651), then click "Load".';
         loadStatus.style.color = 'var(--text-muted)';
     }
     const saveStatus = document.getElementById('baSaveStatus');
@@ -13049,14 +13129,30 @@ function openBeforeAfter() {
 }
 window.openBeforeAfter = openBeforeAfter;
 
+function handleBaContextChange() {
+    baState.rows = [createEmptyBaRow(0)];
+    baState.savedSignature = '';
+    const contentWrapper = document.getElementById('baContentWrapper');
+    if (contentWrapper) contentWrapper.style.display = 'none';
+    const loadStatus = document.getElementById('baLoadStatus');
+    if (loadStatus) {
+        loadStatus.textContent = 'Click "🔍 Load" to load saved entries or add photos.';
+        loadStatus.style.color = 'var(--text-muted)';
+    }
+    const saveStatus = document.getElementById('baSaveStatus');
+    if (saveStatus) saveStatus.textContent = '';
+    renderBeforeAfterRows();
+}
+
 function buildBaCoachOptions(selectedCoach = '') {
-    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
+    const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
+    const rakeVal = getBaRakeForTrain(trainVal);
     const coaches = (rakeVal && TRAIN_COACHES[rakeVal]) ? TRAIN_COACHES[rakeVal] : [];
     const normSel = String(selectedCoach || '').trim();
 
-    let html = rakeVal
+    let html = trainVal
         ? '<option value="">-- Select Coach Number --</option>'
-        : '<option value="">-- Select Rake No First --</option>';
+        : '<option value="">-- Select Train No First --</option>';
 
     html += `<option value="All Coach"${normSel.toLowerCase() === 'all coach' ? ' selected' : ''}>All Coach</option>`;
     coaches.forEach(c => {
@@ -13081,14 +13177,8 @@ async function tryAutoRestoreBaCacheIfEmpty() {
     }
 }
 
-function handleBaRakeOrTrainChange() {
-    renderBeforeAfterRows();
-    tryAutoRestoreBaCacheIfEmpty();
-}
-window.handleBaRakeOrTrainChange = handleBaRakeOrTrainChange;
-
 function handleBaTrainChange() {
-    tryAutoRestoreBaCacheIfEmpty();
+    handleBaContextChange();
 }
 window.handleBaTrainChange = handleBaTrainChange;
 
@@ -13387,18 +13477,18 @@ async function fetchBaDrivePhoto(rowIdx, side, fileId) {
 async function loadBeforeAfterSession() {
     await cleanupExpiredBaCache();
     const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
-    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
     const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
+    const rakeVal = getBaRakeForTrain(trainVal);
     const statusEl = document.getElementById('baLoadStatus');
     const btn = document.getElementById('baLoadBtn');
     const btnText = btn?.querySelector('span');
     const spinner = btn?.querySelector('.spinner');
 
-    if (!dateVal || !rakeVal || !trainVal) {
+    if (!dateVal || !trainVal) {
         Swal.fire({
             icon: 'warning',
             title: 'Missing Details',
-            text: 'Please select Date, Rake Number (IC2015 / IC2021), and Train Number (20661 / 26651).',
+            text: 'Please select Date and Train Number (20661 or 26651).',
             background: 'var(--surface)',
             color: 'var(--text-main)'
         });
@@ -13439,13 +13529,6 @@ async function loadBeforeAfterSession() {
             throw new Error(result.message || 'Could not load Before-After entries');
         }
 
-        const sseInp = document.getElementById('baSseInput');
-        const supInp = document.getElementById('baSupervisorInput');
-        if (result.basic) {
-            if (sseInp && result.basic.SseName) sseInp.value = result.basic.SseName;
-            if (supInp && result.basic.SupervisorName) supInp.value = result.basic.SupervisorName;
-        }
-
         const loadedRows = Array.isArray(result.rows) ? result.rows : [];
         if (loadedRows.length > 0) {
             baState.rows = loadedRows.map((item, idx) => ({
@@ -13465,6 +13548,7 @@ async function loadBeforeAfterSession() {
                     loading: Boolean(item.AfterPhotoFileId)
                 }
             }));
+            baState.savedSignature = getBaStateSignature();
             renderBeforeAfterRows();
 
             const photoFetches = [];
@@ -13473,23 +13557,34 @@ async function loadBeforeAfterSession() {
                 if (r.after.fileId) photoFetches.push(fetchBaDrivePhoto(idx, 'after', r.after.fileId));
             });
             if (statusEl) {
-                statusEl.textContent = `✓ Loaded ${loadedRows.length} row(s) — add After cleaning photos and click Save or Generate PDF.`;
+                statusEl.textContent = `✓ Loaded ${loadedRows.length} row(s) — add After cleaning photos and click Save before generating PDF.`;
                 statusEl.style.color = '#10b981';
             }
             if (photoFetches.length > 0) {
-                Promise.all(photoFetches);
+                Promise.all(photoFetches).then(() => {
+                    const hasPendingUpload = (baState.rows || []).some(r =>
+                        (r.before?.dataUrl && !r.before?.fileId) || (r.after?.dataUrl && !r.after?.fileId)
+                    );
+                    if (!hasPendingUpload) {
+                        baState.savedSignature = getBaStateSignature();
+                    }
+                });
             }
         } else {
             const restored = await restoreBaSessionFromCache();
             if (!restored) {
                 baState.rows = [createEmptyBaRow(0)];
+                baState.savedSignature = '';
                 renderBeforeAfterRows();
                 if (statusEl) {
-                    statusEl.textContent = `No previous Before-After entries found for ${rakeVal} / ${trainVal} on ${dateVal}. Add new rows below.`;
+                    statusEl.textContent = `No previous entries found for ${trainVal} (${rakeVal}) on ${dateVal}. Add rows below.`;
                     statusEl.style.color = 'var(--text-muted)';
                 }
             }
         }
+
+        const contentWrapper = document.getElementById('baContentWrapper');
+        if (contentWrapper) contentWrapper.style.display = 'block';
     } catch (err) {
         if (statusEl) {
             statusEl.textContent = 'Load failed: ' + (err.message || 'Network error');
@@ -13504,7 +13599,7 @@ async function loadBeforeAfterSession() {
         });
     } finally {
         if (btn) btn.disabled = false;
-        if (btnText) btnText.textContent = '🔍 Load Saved Entries (Resume / Add After Photos)';
+        if (btnText) btnText.textContent = '🔍 Load';
         if (spinner) spinner.classList.add('hidden');
     }
 }
@@ -13512,16 +13607,14 @@ window.loadBeforeAfterSession = loadBeforeAfterSession;
 
 async function saveBeforeAfterToDrive(silentSuccess = false) {
     const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
-    const sseVal = document.getElementById('baSseInput')?.value.trim() || '';
-    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
     const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
-    const supVal = document.getElementById('baSupervisorInput')?.value.trim() || '';
+    const rakeVal = getBaRakeForTrain(trainVal);
 
-    if (!dateVal || !sseVal || !rakeVal || !trainVal) {
+    if (!dateVal || !trainVal) {
         Swal.fire({
             icon: 'warning',
             title: 'Missing Details',
-            text: 'Please enter Date, SSE Name, Rake Number, and Train Number before saving.',
+            text: 'Please select Date and Train Number (20661 or 26651) before saving.',
             background: 'var(--surface)',
             color: 'var(--text-main)'
         });
@@ -13626,8 +13719,8 @@ async function saveBeforeAfterToDrive(silentSuccess = false) {
                     Date: dateVal,
                     RakeNo: rakeVal,
                     TrainNo: trainVal,
-                    SseName: sseVal,
-                    SupervisorName: supVal,
+                    SseName: '',
+                    SupervisorName: '',
                     Timestamp: timestamp
                 },
                 rows: activeRows.map(r => ({
@@ -13646,6 +13739,7 @@ async function saveBeforeAfterToDrive(silentSuccess = false) {
             throw new Error(saveRes.message || 'Could not save Before-After sheet record');
         }
 
+        baState.savedSignature = getBaStateSignature();
         renderBeforeAfterRows();
         await saveBaSessionCache();
         const uploadedText = pendingUploads.length > 0 ? ` (${pendingUploads.length} photo(s) uploaded to Drive)` : '';
@@ -13680,7 +13774,7 @@ async function saveBeforeAfterToDrive(silentSuccess = false) {
         return false;
     } finally {
         if (btn) btn.disabled = false;
-        if (btnText) btnText.textContent = '💾 Save All Photos to Google Drive & Sheet';
+        if (btnText) btnText.textContent = 'SAVE';
         if (spinner) spinner.classList.add('hidden');
     }
 }
@@ -13699,16 +13793,14 @@ async function generateBeforeAfterPdf() {
     }
 
     const dateVal = document.getElementById('baDateInput')?.value.trim() || '';
-    const sseVal = document.getElementById('baSseInput')?.value.trim() || '';
-    const rakeVal = document.getElementById('baRakeSelect')?.value.trim() || '';
     const trainVal = document.getElementById('baTrainSelect')?.value.trim() || '';
-    const supVal = document.getElementById('baSupervisorInput')?.value.trim() || '';
+    const rakeVal = getBaRakeForTrain(trainVal);
 
-    if (!dateVal || !sseVal || !rakeVal || !trainVal) {
+    if (!dateVal || !trainVal) {
         Swal.fire({
             icon: 'warning',
             title: 'Missing Details',
-            text: 'Please enter Date, SSE Name, Rake Number, and Train Number before generating the PDF.',
+            text: 'Please select Date and Train Number before generating the PDF.',
             background: 'var(--surface)',
             color: 'var(--text-main)'
         });
@@ -13725,6 +13817,18 @@ async function generateBeforeAfterPdf() {
             text: 'Please add at least one coach row / photo before generating the PDF.',
             background: 'var(--surface)',
             color: 'var(--text-main)'
+        });
+        return;
+    }
+
+    if (!isBaReadyForPdf()) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Save Required First',
+            text: 'Please click "SAVE" first before generating the PDF.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
         });
         return;
     }
@@ -13812,13 +13916,11 @@ async function generateBeforeAfterPdf() {
             margin: { left: marginX, right: marginX },
             theme: 'grid',
             styles: { font: fontName, fontSize: 8.5, cellPadding: 2.5 },
-            head: [['Date', 'Rake No', 'Train No', 'SSE Name', 'Cleaning Supervisor', 'Total Rows']],
+            head: [['Date', 'Train No', 'Rake No', 'Total Rows']],
             body: [[
                 cleanStr(dateVal),
-                cleanStr(rakeVal),
                 cleanStr(trainVal),
-                cleanStr(sseVal),
-                cleanStr(supVal || '-'),
+                cleanStr(rakeVal || '-'),
                 String(rows.length)
             ]],
             headStyles: {
@@ -13952,7 +14054,7 @@ async function generateBeforeAfterPdf() {
         generatedPdfState.file = pdfFile;
         generatedPdfState.fileName = fileName;
         generatedPdfState.summaryText =
-            `VB APP - Before & After Cleaning Report\nDate: ${dateVal}\nRake: ${rakeVal}  |  Train: ${trainVal}\nSSE: ${sseVal}${supVal ? '\nCleaning Supervisor: ' + supVal : ''}\nRows: ${rows.length}`;
+            `VB APP - Before & After Cleaning Report\nDate: ${dateVal}\nTrain: ${trainVal}${rakeVal ? '  |  Rake: ' + rakeVal : ''}\nRows: ${rows.length}`;
 
         Swal.close();
         openGeneratedPdfPreview(fileName, pdfBlob);

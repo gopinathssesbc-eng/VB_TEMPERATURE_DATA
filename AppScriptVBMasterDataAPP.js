@@ -35,6 +35,19 @@ function checkAmcPassword(providedPassword) {
   return provided === expected;
 }
 
+function checkBeforeAfterLoginPassword(providedPassword) {
+  const provided = String(providedPassword || "").trim();
+  if (!provided) return false;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const passSheet = getSheetCaseInsensitive(ss, "pass");
+  let expected = "2222";
+  if (passSheet) {
+    const a5Val = String(passSheet.getRange("A5").getValue() || "").trim();
+    if (a5Val) expected = a5Val;
+  }
+  return provided === expected;
+}
+
 function normalizeAmcRakeKey(val) {
   const s = String(val || "").trim().toUpperCase().replace(/\s+/g, "");
   if (s === "RAKE21" || s === "21" || s === "IC2021") return "IC2021";
@@ -516,6 +529,7 @@ function doGet(e) {
   const providedPassword = (e && e.parameter) ? e.parameter.password : "";
   const isMainAuth = checkPassword(providedPassword);
   const isAmcAuth = !isMainAuth && checkAmcPassword(providedPassword);
+  const isBeforeAfterAuth = !isMainAuth && !isAmcAuth && checkBeforeAfterLoginPassword(providedPassword);
 
   if (e && e.parameter && e.parameter.action === "verify_login") {
     if (isMainAuth) {
@@ -524,6 +538,10 @@ function doGet(e) {
     }
     if (isAmcAuth) {
       return ContentService.createTextOutput(JSON.stringify({ status: "success", role: "amc" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    if (isBeforeAfterAuth) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", role: "before_after" }))
         .setMimeType(ContentService.MimeType.JSON);
     }
     return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: "Incorrect password" }))
