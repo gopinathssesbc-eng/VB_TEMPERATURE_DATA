@@ -10799,7 +10799,15 @@ let lnState = {
     groupRowsCache: {},
     expandedGroupKeys: {},
     selectedGroupKeys: {},
-    coachIndications: {}
+    coachIndications: {},
+    viewMode: 'grouped',
+    allRowsLoaded: false,
+    allRowsChronological: [],
+    viewAllSelectedModules: null,
+    viewAllFilteredRows: [],
+    viewAllDisplayLimit: 200,
+    availableModulesList: [],
+    selectedAllRowSeqs: {}
 };
 
 function openLocoNetFaults() {
@@ -10998,12 +11006,41 @@ async function loadLocoNetFaults(forceSyncFromLocoNet = false) {
         lnState.groupRowsCache = {};
         lnState.expandedGroupKeys = {};
         lnState.selectedGroupKeys = {};
+        lnState.viewMode = 'grouped';
+        lnState.allRowsLoaded = false;
+        lnState.allRowsChronological = [];
+        lnState.viewAllSelectedModules = null;
+        lnState.viewAllFilteredRows = [];
+        lnState.viewAllDisplayLimit = 200;
+        lnState.availableModulesList = [];
+        lnState.selectedAllRowSeqs = {};
+
+        const groupedBtn = document.getElementById('lnModeGroupedBtn');
+        const allBtn = document.getElementById('lnModeAllBtn');
+        if (groupedBtn) groupedBtn.classList.add('active');
+        if (allBtn) allBtn.classList.remove('active');
 
         const searchInp = document.getElementById('lnFaultSearchInput');
         if (searchInp) searchInp.value = '';
+        const fromTimeInp = document.getElementById('lnFromTimeInput');
+        if (fromTimeInp) fromTimeInp.value = '';
+        const toTimeInp = document.getElementById('lnToTimeInput');
+        if (toTimeInp) toTimeInp.value = '';
+        const timeBox = document.getElementById('lnAllTimeFilterBox');
+        if (timeBox) timeBox.style.display = 'none';
+        const clearTimeBtn = document.getElementById('lnClearTimeFilterBtn');
+        if (clearTimeBtn) clearTimeBtn.style.display = 'none';
 
         const sumList = document.getElementById('lnSummaryList');
         if (sumList) sumList.style.display = 'flex';
+        const allList = document.getElementById('lnAllFaultsList');
+        if (allList) allList.style.display = 'none';
+        const allPg = document.getElementById('lnAllFaultsPagination');
+        if (allPg) allPg.style.display = 'none';
+        const selTb = document.getElementById('lnSelectionToolbar');
+        if (selTb) selTb.style.display = 'flex';
+        const allTb = document.getElementById('lnAllFaultsToolbar');
+        if (allTb) allTb.style.display = 'none';
 
         applyLocoNetFilters();
 
@@ -11098,12 +11135,67 @@ function clearLnFaultSearch() {
 }
 window.clearLnFaultSearch = clearLnFaultSearch;
 
+function matchesLnRawFaultSearch(r, query) {
+    if (!query) return true;
+    return r.searchHay.indexOf(query) !== -1;
+}
+
+function isLnViewAllModuleChecked(modName) {
+    if (lnState.viewAllSelectedModules === null) return true;
+    return Boolean(lnState.viewAllSelectedModules[modName]);
+}
+
+function parseLnTimeInputSeconds(timeStr, isEnd = false) {
+    const clean = String(timeStr || '').trim();
+    if (!clean) return null;
+    const parts = clean.split(':');
+    const hh = parseInt(parts[0], 10);
+    const mm = parseInt(parts[1] || '0', 10);
+    if (Number.isNaN(hh) || Number.isNaN(mm)) return null;
+    const ss = parts.length >= 3 ? (parseInt(parts[2], 10) || 0) : (isEnd ? 59 : 0);
+    return hh * 3600 + mm * 60 + ss;
+}
+
+function getLnRowTimeOfDaySeconds(tsStr, tsMs) {
+    if (typeof tsMs === 'number' && !Number.isNaN(tsMs)) {
+        const d = new Date(tsMs);
+        return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    }
+    const m = String(tsStr || '').match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return null;
+    return (parseInt(m[1], 10) || 0) * 3600 + (parseInt(m[2], 10) || 0) * 60 + (parseInt(m[3] || '0', 10) || 0);
+}
+
+function handleLnTimeFilterChange() {
+    lnState.viewAllDisplayLimit = 200;
+    applyLocoNetFilters();
+}
+window.handleLnTimeFilterChange = handleLnTimeFilterChange;
+
+function clearLnTimeFilter() {
+    const fromInp = document.getElementById('lnFromTimeInput');
+    const toInp = document.getElementById('lnToTimeInput');
+    if (fromInp) fromInp.value = '';
+    if (toInp) toInp.value = '';
+    lnState.viewAllDisplayLimit = 200;
+    applyLocoNetFilters();
+}
+window.clearLnTimeFilter = clearLnTimeFilter;
+
 function applyLocoNetFilters() {
     const modFilter = lnState.selectedModule || 'ALL';
     const rawQuery = (document.getElementById('lnFaultSearchInput')?.value || '').trim();
     const q = rawQuery.toLowerCase();
     const clearBtn = document.getElementById('lnFaultSearchClearBtn');
     if (clearBtn) clearBtn.style.display = q ? 'inline-block' : 'none';
+
+    const fromTimeVal = document.getElementById('lnFromTimeInput')?.value || '';
+    const toTimeVal = document.getElementById('lnToTimeInput')?.value || '';
+    const fromSec = parseLnTimeInputSeconds(fromTimeVal, false);
+    const toSec = parseLnTimeInputSeconds(toTimeVal, true);
+    const hasTimeFilter = (fromSec !== null || toSec !== null);
+    const clearTimeBtn = document.getElementById('lnClearTimeFilterBtn');
+    if (clearTimeBtn) clearTimeBtn.style.display = hasTimeFilter ? 'inline-block' : 'none';
 
     lnState.filteredRows = lnState.allRows.filter(f => {
         const mod = f[5];
@@ -11118,20 +11210,47 @@ function applyLocoNetFilters() {
         return true;
     });
 
+    if (lnState.viewMode === 'all') {
+        lnState.viewAllFilteredRows = (lnState.allRowsChronological || []).filter(r => {
+            if (!isLnViewAllModuleChecked(r.mod)) return false;
+            if (hasTimeFilter) {
+                if (r.timeOfDaySec === null) return false;
+                if (fromSec !== null && r.timeOfDaySec < fromSec) return false;
+                if (toSec !== null && r.timeOfDaySec > toSec) return false;
+            }
+            if (!matchesLnRawFaultSearch(r, q)) return false;
+            return true;
+        });
+    }
+
     const countEl = document.getElementById('lnSearchResultCount');
     if (countEl) {
-        const matchedFaultCount = lnState.filteredSummary.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
-        const matchedGroupCount = lnState.filteredSummary.length;
-        if (q) {
-            countEl.textContent = `${matchedFaultCount.toLocaleString()} fault${matchedFaultCount === 1 ? '' : 's'} (${matchedGroupCount} group${matchedGroupCount === 1 ? '' : 's'}) matched`;
-            countEl.style.color = matchedFaultCount > 0 ? '#34d399' : '#f87171';
+        if (lnState.viewMode === 'all') {
+            const matchedCount = lnState.viewAllFilteredRows.length;
+            if (q || hasTimeFilter) {
+                countEl.textContent = `${matchedCount.toLocaleString()} fault${matchedCount === 1 ? '' : 's'} matched`;
+                countEl.style.color = matchedCount > 0 ? '#34d399' : '#f87171';
+            } else {
+                countEl.textContent = '';
+            }
         } else {
-            countEl.textContent = '';
+            const matchedFaultCount = lnState.filteredSummary.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+            const matchedGroupCount = lnState.filteredSummary.length;
+            if (q) {
+                countEl.textContent = `${matchedFaultCount.toLocaleString()} fault${matchedFaultCount === 1 ? '' : 's'} (${matchedGroupCount} group${matchedGroupCount === 1 ? '' : 's'}) matched`;
+                countEl.style.color = matchedFaultCount > 0 ? '#34d399' : '#f87171';
+            } else {
+                countEl.textContent = '';
+            }
         }
     }
 
     renderLocoNetMetaAndStats();
-    renderLocoNetSummaryList();
+    if (lnState.viewMode === 'all') {
+        renderLocoNetAllFaultsList();
+    } else {
+        renderLocoNetSummaryList();
+    }
 }
 window.applyLocoNetFilters = applyLocoNetFilters;
 
@@ -11198,7 +11317,10 @@ function renderLocoNetMetaAndStats() {
             <strong>To:</strong> ${escapeHtml(toDisplay)}
         `;
     }
-    const filteredTotalCount = lnState.filteredSummary.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+    const isAllView = lnState.viewMode === 'all';
+    const filteredTotalCount = isAllView
+        ? lnState.viewAllFilteredRows.length
+        : lnState.filteredSummary.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
     if (statsEl) {
         const makeCard = (label, val, color) => `
             <div style="padding:0.55rem; border-radius:0.5rem; background:rgba(15,23,42,0.6); border:1px solid ${color}; text-align:center;">
@@ -11206,17 +11328,31 @@ function renderLocoNetMetaAndStats() {
                 <div style="font-size:1.05rem; font-weight:700; color:${color};">${val}</div>
             </div>
         `;
+        const secondLabel = isAllView ? 'Selected Modules' : 'Unique Groups';
+        const secondVal = isAllView
+            ? (lnState.viewAllSelectedModules === null ? 'All' : Object.keys(lnState.viewAllSelectedModules).length)
+            : lnState.filteredSummary.length;
         statsEl.innerHTML =
             makeCard('Filtered / Total', `${filteredTotalCount.toLocaleString()} / ${(m.totalRawFaults || 0).toLocaleString()}`, '#38bdf8') +
-            makeCard('Unique Groups', lnState.filteredSummary.length, '#a78bfa');
+            makeCard(secondLabel, secondVal, '#a78bfa');
     }
 
     const modFilter = lnState.selectedModule || 'ALL';
     const q = (document.getElementById('lnFaultSearchInput')?.value || '').trim().toLowerCase();
+    const secTitle = document.getElementById('lnModuleSectionTitle');
+    const viewAllModActions = document.getElementById('lnViewAllModuleActions');
 
+    if (secTitle) {
+        secTitle.textContent = isAllView
+            ? 'Filter Modules (tap to select / deselect modules)'
+            : 'Module Fault Count (tap a module to list faults)';
+    }
+    if (viewAllModActions) {
+        viewAllModActions.style.display = isAllView ? 'flex' : 'none';
+    }
     if (clearModBtn) {
-        clearModBtn.style.display = (modFilter !== 'ALL') ? 'inline-block' : 'none';
-        if (modFilter !== 'ALL') clearModBtn.textContent = `✕ Clear (${modFilter})`;
+        clearModBtn.style.display = (!isAllView && modFilter !== 'ALL') ? 'inline-block' : 'none';
+        if (!isAllView && modFilter !== 'ALL') clearModBtn.textContent = `✕ Clear (${modFilter})`;
     }
 
     if (modGridEl) {
@@ -11238,9 +11374,34 @@ function renderLocoNetMetaAndStats() {
             if (modStats[b].count !== modStats[a].count) return modStats[b].count - modStats[a].count;
             return a.localeCompare(b);
         });
+        lnState.availableModulesList = Object.keys(
+            (lnState.allSummary || []).reduce((acc, s) => {
+                const modName = String(s.moduleName || 'Unknown').trim() || 'Unknown';
+                acc[modName] = true;
+                return acc;
+            }, {})
+        );
 
         if (sortedMods.length === 0) {
             modGridEl.innerHTML = '<div style="grid-column:1/-1; font-size:0.8rem; color:var(--text-muted); text-align:center; padding:0.4rem;">No modules match current search.</div>';
+        } else if (isAllView) {
+            const allChecked = lnState.viewAllSelectedModules === null;
+            const allCard = `
+                <button type="button" class="ln-module-btn${allChecked ? ' active' : ''}" onclick="setLnViewAllModulesPreset('ALL')">
+                    <span class="ln-module-name">${allChecked ? '☑' : '☐'} All Modules</span>
+                    <span class="ln-module-count">${totalAllModsCount.toLocaleString()}</span>
+                </button>
+            `;
+            modGridEl.innerHTML = allCard + sortedMods.map(modName => {
+                const st = modStats[modName];
+                const isActive = isLnViewAllModuleChecked(modName);
+                return `
+                    <button type="button" class="ln-module-btn${isActive ? ' active' : ''}" data-module="${escapeHtml(modName)}" onclick="toggleLnViewAllModule(this.getAttribute('data-module'))">
+                        <span class="ln-module-name">${isActive ? '☑' : '☐'} ${escapeHtml(modName)}</span>
+                        <span class="ln-module-count">${st.count.toLocaleString()}</span>
+                    </button>
+                `;
+            }).join('');
         } else {
             const allCard = `
                 <button type="button" class="ln-module-btn${modFilter === 'ALL' ? ' active' : ''}" data-module="ALL" onclick="selectLnModuleFilter('ALL')">
@@ -11804,6 +11965,423 @@ function renderLocoNetSummaryList() {
         `;
     }).join('');
     updateLnSelectionToolbar();
+}
+
+async function setLnViewMode(mode) {
+    const targetMode = mode === 'all' ? 'all' : 'grouped';
+    const groupedBtn = document.getElementById('lnModeGroupedBtn');
+    const allBtn = document.getElementById('lnModeAllBtn');
+    const sumList = document.getElementById('lnSummaryList');
+    const allList = document.getElementById('lnAllFaultsList');
+    const allPg = document.getElementById('lnAllFaultsPagination');
+    const selTb = document.getElementById('lnSelectionToolbar');
+    const allTb = document.getElementById('lnAllFaultsToolbar');
+
+    if (targetMode === 'all' && !lnState.allRowsLoaded) {
+        Swal.fire({
+            title: 'Loading All Faults...',
+            text: 'Fetching all fault records sorted oldest first...',
+            allowOutsideClick: false,
+            showConfirmButton: false,
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        try {
+            const url = buildFaultSheetApiUrl('get_faults', 'compact', false);
+            const res = await fetch(url);
+            const result = await res.json();
+            if (result.status === 'unauthorized') {
+                Swal.close();
+                handleSessionExpired();
+                return;
+            }
+            if (result.status !== 'success') {
+                throw new Error(result.message || 'Could not load all faults');
+            }
+
+            const rawRows = Array.isArray(result.rows) ? result.rows : [];
+            const mapped = rawRows.map((f, seq) => {
+                const ts = String(f[0] || '').trim();
+                const code = String(f[1] || '').trim();
+                const desc = String(f[2] || '').trim();
+                const unit = String(f[3] || '').trim();
+                const cat = String(f[4] || '').trim();
+                const mod = String(f[5] || 'Unknown').trim() || 'Unknown';
+                const coach = String(f[6] || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').trim();
+                const loc = String(f[7] || '').trim();
+                const cType = String(f[8] || '').trim();
+                const coachInd = getLnCoachIndication(coach, '');
+                const tsMs = parseLnTimestampMs(ts);
+                return {
+                    ts,
+                    tsMs,
+                    timeOfDaySec: getLnRowTimeOfDaySeconds(ts, tsMs),
+                    seq,
+                    code,
+                    desc,
+                    unit,
+                    cat,
+                    mod,
+                    coach,
+                    loc,
+                    cType,
+                    searchHay: [ts, code, desc, unit, mod, coach, coachInd, cType, loc].join(' ').toLowerCase()
+                };
+            });
+
+            // Sort chronologically: oldest first
+            mapped.sort((a, b) => {
+                if (a.tsMs !== null && b.tsMs !== null && a.tsMs !== b.tsMs) return a.tsMs - b.tsMs;
+                if (a.tsMs !== null && b.tsMs === null) return -1;
+                if (a.tsMs === null && b.tsMs !== null) return 1;
+                return a.seq - b.seq;
+            });
+
+            lnState.allRowsChronological = mapped;
+            lnState.allRowsLoaded = true;
+            Swal.close();
+        } catch (err) {
+            Swal.close();
+            Swal.fire({
+                icon: 'error',
+                title: 'Load Failed',
+                text: err.message || 'Could not load all faults for chronological view.',
+                background: 'var(--surface)',
+                color: 'var(--text-main)'
+            });
+            return;
+        }
+    }
+
+    lnState.viewMode = targetMode;
+    if (targetMode === 'all') {
+        lnState.viewAllDisplayLimit = 200;
+    }
+
+    if (groupedBtn) groupedBtn.classList.toggle('active', targetMode === 'grouped');
+    if (allBtn) allBtn.classList.toggle('active', targetMode === 'all');
+
+    const timeBox = document.getElementById('lnAllTimeFilterBox');
+    if (sumList) sumList.style.display = targetMode === 'grouped' ? 'flex' : 'none';
+    if (selTb) selTb.style.display = targetMode === 'grouped' ? 'flex' : 'none';
+    if (allList) allList.style.display = targetMode === 'all' ? 'flex' : 'none';
+    if (allTb) allTb.style.display = targetMode === 'all' ? 'flex' : 'none';
+    if (timeBox) timeBox.style.display = targetMode === 'all' ? 'block' : 'none';
+    if (allPg && targetMode !== 'all') allPg.style.display = 'none';
+
+    applyLocoNetFilters();
+}
+window.setLnViewMode = setLnViewMode;
+
+function toggleLnViewAllModule(modName) {
+    if (!modName) return;
+    if (lnState.viewAllSelectedModules === null) {
+        const map = {};
+        (lnState.availableModulesList || []).forEach(m => { map[m] = true; });
+        delete map[modName];
+        lnState.viewAllSelectedModules = map;
+    } else {
+        if (lnState.viewAllSelectedModules[modName]) {
+            delete lnState.viewAllSelectedModules[modName];
+        } else {
+            lnState.viewAllSelectedModules[modName] = true;
+        }
+        const allMods = lnState.availableModulesList || [];
+        if (allMods.length > 0 && allMods.every(m => Boolean(lnState.viewAllSelectedModules[m]))) {
+            lnState.viewAllSelectedModules = null;
+        }
+    }
+    lnState.viewAllDisplayLimit = 200;
+    applyLocoNetFilters();
+}
+window.toggleLnViewAllModule = toggleLnViewAllModule;
+
+function setLnViewAllModulesPreset(preset) {
+    if (preset === 'ALL') {
+        lnState.viewAllSelectedModules = null;
+    } else {
+        lnState.viewAllSelectedModules = {};
+    }
+    lnState.viewAllDisplayLimit = 200;
+    applyLocoNetFilters();
+}
+window.setLnViewAllModulesPreset = setLnViewAllModulesPreset;
+
+function showMoreLnAllFaults(step = 200) {
+    lnState.viewAllDisplayLimit = (lnState.viewAllDisplayLimit || 200) + step;
+    renderLocoNetAllFaultsList();
+}
+window.showMoreLnAllFaults = showMoreLnAllFaults;
+
+function updateLnAllSelectionToolbar() {
+    const count = Object.keys(lnState.selectedAllRowSeqs || {}).length;
+    const countEl = document.getElementById('lnAllSelectedCountText');
+    const clearBtn = document.getElementById('lnAllClearSelBtn');
+    const pdfBtn = document.getElementById('lnAllGeneratePdfBtn');
+    if (countEl) {
+        countEl.textContent = `${count} selected`;
+        if (count > 0) countEl.classList.add('has-items');
+        else countEl.classList.remove('has-items');
+    }
+    if (clearBtn) clearBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+    if (pdfBtn) pdfBtn.textContent = `📄 Generate PDF (${count})`;
+}
+
+function toggleLnAllFaultSelection(seq, isChecked) {
+    const key = String(seq);
+    if (!lnState.selectedAllRowSeqs) lnState.selectedAllRowSeqs = {};
+    if (isChecked) {
+        lnState.selectedAllRowSeqs[key] = true;
+    } else {
+        delete lnState.selectedAllRowSeqs[key];
+    }
+    const cardEl = document.getElementById(`lnAllCard-${key}`);
+    if (cardEl) {
+        if (isChecked) cardEl.classList.add('ln-selected');
+        else cardEl.classList.remove('ln-selected');
+    }
+    updateLnAllSelectionToolbar();
+}
+window.toggleLnAllFaultSelection = toggleLnAllFaultSelection;
+
+function selectVisibleLnAllFaults() {
+    const items = lnState.viewAllFilteredRows || [];
+    const limit = Math.min(items.length, lnState.viewAllDisplayLimit || 200);
+    if (!lnState.selectedAllRowSeqs) lnState.selectedAllRowSeqs = {};
+    items.slice(0, limit).forEach(r => {
+        lnState.selectedAllRowSeqs[String(r.seq)] = true;
+    });
+    renderLocoNetAllFaultsList();
+}
+window.selectVisibleLnAllFaults = selectVisibleLnAllFaults;
+
+function clearSelectedLnAllFaults() {
+    lnState.selectedAllRowSeqs = {};
+    renderLocoNetAllFaultsList();
+}
+window.clearSelectedLnAllFaults = clearSelectedLnAllFaults;
+
+function generateSelectedLnAllFaultsPdf() {
+    const selMap = lnState.selectedAllRowSeqs || {};
+    const selectedItems = (lnState.allRowsChronological || []).filter(r => Boolean(selMap[String(r.seq)]));
+    if (selectedItems.length === 0) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'No Faults Selected',
+            text: 'Please tick the checkbox on at least one fault before generating the PDF.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
+        });
+        return;
+    }
+
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        Swal.fire({
+            icon: 'error',
+            title: 'PDF Library Not Loaded',
+            text: 'Please check your internet connection and refresh the app.',
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            confirmButtonColor: 'var(--primary)'
+        });
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const marginX = 10;
+    const cleanStr = (s) => String(s || '').replace(/[\u00A0\u202F\u200B]/g, ' ').trim();
+
+    const hasVfsRoboto = Boolean(window.pdfMake && window.pdfMake.vfs && window.pdfMake.vfs['Roboto-Regular.ttf']);
+    let fontName = 'helvetica';
+    if (hasVfsRoboto) {
+        try {
+            doc.addFileToVFS('Roboto-Regular.ttf', window.pdfMake.vfs['Roboto-Regular.ttf']);
+            doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+            if (window.pdfMake.vfs['Roboto-Medium.ttf']) {
+                doc.addFileToVFS('Roboto-Medium.ttf', window.pdfMake.vfs['Roboto-Medium.ttf']);
+                doc.addFont('Roboto-Medium.ttf', 'Roboto', 'bold');
+            }
+            fontName = 'Roboto';
+        } catch (e) {
+            fontName = 'helvetica';
+        }
+    }
+
+    const m = lnState.meta || {};
+    const locoNo = cleanStr(m.locoNo || getLnSelectedLoco() || '-');
+    const rakeLabel = locoNo === '235291' ? `${locoNo} (IC2015 / Rake 15)` : (locoNo === '235363' ? `${locoNo} (IC2021 / Rake 21)` : locoNo);
+    const faultDate = cleanStr(m.date || document.getElementById('lnDateInput')?.value || '-');
+    const zoneShed = `${cleanStr(m.zone || '-')} / ${cleanStr(m.shed || '-')}`;
+    const firstTs = selectedItems[0]?.ts || '-';
+    const lastTs = selectedItems[selectedItems.length - 1]?.ts || '-';
+
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const generatedAt = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, pageWidth, 24, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont(fontName, 'bold');
+    doc.setFontSize(13);
+    doc.text('VB APP - LOCONET FAULTS REPORT (TIME ORDER)', marginX, 11);
+    doc.setFont(fontName, 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`SBC Coaching Depot  |  Oldest First  |  Generated: ${generatedAt}`, marginX, 18);
+
+    doc.autoTable({
+        startY: 28,
+        margin: { left: marginX, right: marginX },
+        theme: 'grid',
+        styles: { font: fontName, fontSize: 8.3, cellPadding: 2.4 },
+        head: [['Loco / Rake', 'Fault Date', 'Zone / Shed', 'Selected Faults & Span']],
+        body: [[
+            rakeLabel,
+            faultDate,
+            zoneShed,
+            `${selectedItems.length.toLocaleString()} fault(s)\n${cleanStr(firstTs)} to ${cleanStr(lastTs)}`
+        ]],
+        headStyles: {
+            font: fontName,
+            fillColor: [30, 58, 138],
+            textColor: 255,
+            fontStyle: 'bold'
+        },
+        bodyStyles: {
+            font: fontName,
+            textColor: [15, 23, 42]
+        }
+    });
+
+    const tableRows = selectedItems.map((r, idx) => [
+        String(idx + 1),
+        cleanStr(r.ts || '-'),
+        cleanStr(formatLnCoachBadge(r.coach, r.cType, '', '\n')),
+        cleanStr(`${r.mod || '-'}\n${r.unit || '-'}`),
+        cleanStr(`[${r.code || '-'}] ${r.desc || '-'}`),
+        cleanStr(r.loc || '-')
+    ]);
+
+    const afterMetaY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 5 : 48;
+    doc.autoTable({
+        startY: afterMetaY,
+        margin: { left: marginX, right: marginX, bottom: 14 },
+        theme: 'grid',
+        styles: {
+            font: fontName,
+            fontSize: 7.5,
+            cellPadding: 2.0,
+            valign: 'top',
+            overflow: 'linebreak'
+        },
+        head: [['S.No', 'Date & Time', 'Coach', 'Module / Unit', 'Fault Code & Description', 'Location']],
+        body: tableRows,
+        headStyles: {
+            font: fontName,
+            fillColor: [15, 23, 42],
+            textColor: 255,
+            fontStyle: 'bold',
+            fontSize: 7.8
+        },
+        columnStyles: {
+            0: { cellWidth: 11, halign: 'center' },
+            1: { cellWidth: 34 },
+            2: { cellWidth: 24 },
+            3: { cellWidth: 28 },
+            4: { cellWidth: 61 },
+            5: { cellWidth: 32 }
+        },
+        alternateRowStyles: {
+            fillColor: [248, 250, 252]
+        }
+    });
+
+    const totalPages = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFont(fontName, 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text('VB APP  |  SBC Coaching Depot', marginX, pageHeight - 7);
+        doc.text(`Page ${i} of ${totalPages}`, pageWidth - marginX, pageHeight - 7, { align: 'right' });
+    }
+
+    const safeLoco = locoNo.replace(/[^a-zA-Z0-9_-]+/g, '-');
+    const safeDate = faultDate.replace(/[^a-zA-Z0-9_-]+/g, '-');
+    const fileName = `LocoNet_TimeOrder_Faults_${safeLoco}_${safeDate}.pdf`;
+    const pdfBlob = doc.output('blob');
+    const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+    generatedPdfState.blob = pdfBlob;
+    generatedPdfState.file = pdfFile;
+    generatedPdfState.fileName = fileName;
+    generatedPdfState.summaryText =
+        `VB APP - LocoNet Faults Report (Time Order)\nLoco: ${rakeLabel}\nDate: ${faultDate}\nSelected Faults: ${selectedItems.length} (${firstTs} to ${lastTs})`;
+
+    openGeneratedPdfPreview(fileName, pdfBlob);
+}
+window.generateSelectedLnAllFaultsPdf = generateSelectedLnAllFaultsPdf;
+
+function renderLocoNetAllFaultsList() {
+    const container = document.getElementById('lnAllFaultsList');
+    const countEl = document.getElementById('lnAllFaultsCountText');
+    const pgEl = document.getElementById('lnAllFaultsPagination');
+    if (!container) return;
+
+    const items = lnState.viewAllFilteredRows || [];
+    const total = items.length;
+    const limit = Math.min(total, lnState.viewAllDisplayLimit || 200);
+
+    if (countEl) {
+        countEl.textContent = total > 0
+            ? `1–${limit.toLocaleString()} of ${total.toLocaleString()} (Oldest First)`
+            : '0 matching';
+    }
+
+    if (total === 0) {
+        const noneSelected = lnState.viewAllSelectedModules !== null && Object.keys(lnState.viewAllSelectedModules).length === 0;
+        container.innerHTML = `<div style="padding:1.5rem;text-align:center;color:var(--text-muted);">${noneSelected ? 'No modules selected. Tap one or more modules above (e.g. RMPU, CCU) to display faults.' : 'No matching faults found.'}</div>`;
+        if (pgEl) pgEl.style.display = 'none';
+        updateLnAllSelectionToolbar();
+        return;
+    }
+
+    const selMap = lnState.selectedAllRowSeqs || {};
+    const slice = items.slice(0, limit);
+    container.innerHTML = slice.map((r, idx) => {
+        const seqKey = String(r.seq);
+        const isSelected = Boolean(selMap[seqKey]);
+        return `
+        <div id="lnAllCard-${seqKey}" class="defect-list-item${isSelected ? ' ln-selected' : ''}" style="border-left: 3px solid ${r.cat === 'A' ? '#ef4444' : r.cat === 'B' ? '#f59e0b' : '#38bdf8'};">
+            <div class="defect-item-main">
+                <div class="defect-item-badges">
+                    <input type="checkbox" class="ln-fault-chk" ${isSelected ? 'checked' : ''} title="Select fault for PDF" onclick="event.stopPropagation();" onchange="toggleLnAllFaultSelection(${r.seq}, this.checked)">
+                    <span class="defect-badge-index">#${idx + 1}</span>
+                    <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);">🕒 ${escapeHtml(r.ts || '-')}</span>
+                    <span class="defect-badge-coach">${escapeHtml(formatLnCoachBadge(r.coach, r.cType, '', ' '))}</span>
+                    <span style="padding:0.18rem 0.5rem;border-radius:0.35rem;font-size:0.75rem;font-weight:700;${getLnCatColors(r.cat)}">Cat ${escapeHtml(r.cat || '-')}</span>
+                    <span class="defect-badge-cat">${escapeHtml(r.mod || '-')} | ${escapeHtml(r.unit || '-')}</span>
+                </div>
+                <div style="font-weight:600;color:#f8fafc;margin:0.35rem 0 0.2rem;font-size:0.9rem;">
+                    [${escapeHtml(r.code || '-')}] ${escapeHtml(r.desc || '-')}
+                </div>
+                ${r.loc ? `<div style="font-size:0.78rem; color:var(--text-muted);">📍 ${escapeHtml(r.loc)}</div>` : ''}
+            </div>
+        </div>
+        `;
+    }).join('');
+
+    if (pgEl) {
+        pgEl.style.display = limit < total ? 'flex' : 'none';
+    }
+    updateLnAllSelectionToolbar();
 }
 
 // ============================================================================

@@ -3334,7 +3334,8 @@ input.ln-fault-chk {
     margin: 0 0.15rem 0 0;
 }
 
-#lnSummaryList .defect-list-item.ln-selected {
+#lnSummaryList .defect-list-item.ln-selected,
+#lnAllFaultsList .defect-list-item.ln-selected {
     background: rgba(56, 189, 248, 0.12);
     border-color: rgba(56, 189, 248, 0.55);
 }
@@ -3475,4 +3476,36 @@ button.ba-gallery-btn {
     padding: 0.14rem 0.45rem;
     border-radius: 999px;
     width: fit-content;
+}
+
+.ln-view-mode-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+}
+
+button.ln-mode-btn {
+    width: 100%;
+    padding: 0.58rem 0.75rem;
+    border-radius: 0.55rem;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.65);
+    color: #cbd5e1;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+button.ln-mode-btn:hover:not(:disabled) {
+    border-color: #38bdf8;
+    color: #f8fafc;
+}
+
+button.ln-mode-btn.active {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(37, 99, 235, 0.35));
+    border: 1.5px solid #38bdf8;
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.24);
 }

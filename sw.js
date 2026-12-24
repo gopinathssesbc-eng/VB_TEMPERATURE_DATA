@@ -1,12 +1,12 @@
-const CACHE_NAME = 'vb-escorting-v6.8';
+const CACHE_NAME = 'vb-escorting-v6.9';
 
 const STATIC_ASSETS = [
     './',
     './index.html',
     './style.css',
-    './style.css?v=6.8',
+    './style.css?v=6.9',
     './app.js',
-    './app.js?v=6.8',
+    './app.js?v=6.9',
     './manifest.json',
     './icons/icon-192.png',
     './icons/icon-512.png',

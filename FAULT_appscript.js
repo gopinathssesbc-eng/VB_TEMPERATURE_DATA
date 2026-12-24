@@ -23,7 +23,7 @@ const FAULT_CONFIG = {
   LOCONET_PASSWORD: "emupropulsion",
   DEFAULT_ZONE: "ER",
   BATCH_WRITE_SIZE: 5000,
-  RETENTION_DAYS: 15
+  RETENTION_DAYS: 7
 };
 
 function getFaultSpreadsheet() {
@@ -44,7 +44,7 @@ function onOpen() {
       .addItem("Sync Yesterday's Faults Now", "syncYesterdayFaultsManual")
       .addItem("Sync Custom Loco & Date...", "syncCustomDatePrompt")
       .addSeparator()
-      .addItem("Clean Fault Sheets Older Than 15 Days", "cleanupOldFaultSheetsManual")
+      .addItem("Clean Fault Sheets Older Than 7 Days", "cleanupOldFaultSheetsManual")
       .addSeparator()
       .addItem("Install Auto Daily & 2-Hourly Triggers", "setupLocoNetTriggersMenu")
       .addItem("Remove All Auto Triggers", "removeLocoNetTriggersMenu")
@@ -54,7 +54,7 @@ function onOpen() {
 
 /**
  * Run this ONCE from Apps Script Editor to create internal time-driven triggers:
- * 1) Daily at ~12:00 AM (Midnight) IST: deletes fault sheets older than 15 days
+ * 1) Daily at ~12:00 AM (Midnight) IST: deletes fault sheets older than 7 days
  * 2) Daily at ~1:00 AM IST: downloads complete previous day (00:00:00 to 23:59:59)
  * 3) Every 2 hours: keeps today's <loco>_<dd-MM-yyyy> sheet up-to-date
  */
@@ -82,7 +82,7 @@ function setupLocoNetTriggers() {
 
   try {
     getFaultSpreadsheet().toast(
-      "Auto Triggers installed: Midnight cleanup (>15d) + Daily (~1 AM) + Every 2 hours.",
+      "Auto Triggers installed: Midnight cleanup (>7d) + Daily (~1 AM) + Every 2 hours.",
       "⚡ LocoNet Fault Sync",
       8
     );
@@ -197,11 +197,11 @@ function syncCustomDatePrompt() {
 
 /**
  * Deletes fault data tabs named "<loco>_<DD-MM-YYYY>" whose date is strictly
- * older than `retentionDays` (default 15 days in IST) and removes their rows from "Sync Log".
+ * older than `retentionDays` (default 7 days in IST) and removes their rows from "Sync Log".
  * Reserved tabs ("pass", "Config", "Sync Log", "Sheet1") are never touched.
  */
 function cleanupOldFaultSheets(retentionDays) {
-  const days = Math.max(1, Number(retentionDays || FAULT_CONFIG.RETENTION_DAYS || 15));
+  const days = Math.max(1, Number(retentionDays || FAULT_CONFIG.RETENTION_DAYS || 7));
   const ss = getFaultSpreadsheet();
   const sheets = ss.getSheets();
   if (sheets.length <= 1) return { deletedSheets: [], count: 0 };

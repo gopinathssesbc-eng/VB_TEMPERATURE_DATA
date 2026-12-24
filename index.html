@@ -37,7 +37,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="shortcut icon" href="icons/favicon.png">
 
-    <link rel="stylesheet" href="style.css?v=6.8">
+    <link rel="stylesheet" href="style.css?v=6.9">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- PDF.js Text Layer CSS -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css">
@@ -70,7 +70,7 @@
             <p id="passwordError" class="error-message hidden">Incorrect password. Try again.</p>
             <div
                 style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
-                v 6.8
+                v 6.9
             </div>
         </div>
     </div>
@@ -404,7 +404,7 @@
         </main>
         <div
             style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
-            v 6.8
+            v 6.9
         </div>
     </div>
 
@@ -495,7 +495,7 @@
         </div>
         <div
             style="text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
-            v 6.8 &bull; AMC Mode
+            v 6.9 &bull; AMC Mode
         </div>
     </div>
 
@@ -610,7 +610,8 @@
                         <option value="AMIT">AMIT</option>
                     </select>
                 </div>
-                <div id="amcSettingsLoadStatus" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem;">
+                <div id="amcSettingsLoadStatus"
+                    style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem;">
                     Select an AMC Name to view or edit its Main Category dropdown options.
                 </div>
             </section>
@@ -619,7 +620,8 @@
                 <div class="settings-card-header">
                     <div>
                         <h2 id="amcSettingsCategoryTitle" class="settings-category-title">Main Categories</h2>
-                        <span id="amcSettingsCategorySubtitle" class="settings-category-subtitle">Dropdown options stored
+                        <span id="amcSettingsCategorySubtitle" class="settings-category-subtitle">Dropdown options
+                            stored
                             in "AMC Categories" sheet</span>
                     </div>
                     <span id="amcSettingsCountBadge" class="category-count-badge">0 items</span>
@@ -1317,7 +1319,8 @@
                             <!-- JS renders Before/After row cards here -->
                         </div>
 
-                        <button type="button" class="add-btn" onclick="addBeforeAfterRow()" style="margin-top: 0.65rem;">
+                        <button type="button" class="add-btn" onclick="addBeforeAfterRow()"
+                            style="margin-top: 0.65rem;">
                             <span>➕ Add Another Row</span>
                         </button>
                     </section>
@@ -1422,15 +1425,60 @@
                         style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 0.75rem;">
                     </div>
 
+                    <!-- View Mode Switcher: Grouped Summary vs View All Faults (Time Order) -->
+                    <div id="lnViewModeBar" class="ln-view-mode-bar">
+                        <button type="button" id="lnModeGroupedBtn" class="ln-mode-btn active"
+                            onclick="setLnViewMode('grouped')">
+                            📋 Grouped View
+                        </button>
+                        <button type="button" id="lnModeAllBtn" class="ln-mode-btn" onclick="setLnViewMode('all')">
+                            🕒 View All Faults (Oldest First)
+                        </button>
+                    </div>
+
                     <div id="lnModuleSummarySection" style="margin-bottom: 0.85rem;">
                         <div
-                            style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">
-                            <span style="font-size: 0.8rem; font-weight: 600; color: #cbd5e1;">Module Fault Count (tap a
+                            style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+                            <span id="lnModuleSectionTitle"
+                                style="font-size: 0.8rem; font-weight: 600; color: #cbd5e1;">Module Fault Count (tap a
                                 module to list faults)</span>
-                            <button type="button" id="lnClearModuleBtn" class="ln-clear-module-btn"
-                                onclick="selectLnModuleFilter('ALL')" style="display: none;">✕ Clear Module</button>
+                            <div style="display: flex; gap: 0.4rem; align-items: center;">
+                                <button type="button" id="lnClearModuleBtn" class="ln-clear-module-btn"
+                                    onclick="selectLnModuleFilter('ALL')" style="display: none;">✕ Clear Module</button>
+                                <div id="lnViewAllModuleActions" style="display: none; gap: 0.4rem;">
+                                    <button type="button" class="ln-sel-btn"
+                                        onclick="setLnViewAllModulesPreset('ALL')">Select All</button>
+                                    <button type="button" class="ln-sel-btn"
+                                        onclick="setLnViewAllModulesPreset('NONE')">Clear All</button>
+                                </div>
+                            </div>
                         </div>
                         <div id="lnModuleSummaryGrid" class="ln-module-grid"></div>
+                    </div>
+
+                    <!-- Time Range Filter (View All Faults mode) -->
+                    <div id="lnAllTimeFilterBox"
+                        style="display: none; margin-bottom: 0.85rem; padding: 0.7rem 0.8rem; border-radius: 0.6rem; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(56, 189, 248, 0.28);">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem;">
+                            <span style="font-size: 0.8rem; font-weight: 700; color: #38bdf8;">🕒 Filter by Time
+                                Range</span>
+                            <button type="button" id="lnClearTimeFilterBtn" class="ln-search-clear-btn"
+                                onclick="clearLnTimeFilter()" style="display: none;">Clear Time</button>
+                        </div>
+                        <div class="maint-form-grid">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="lnFromTimeInput" style="font-size: 0.76rem; color: #cbd5e1;">From
+                                    Time</label>
+                                <input type="time" id="lnFromTimeInput" step="1" oninput="handleLnTimeFilterChange()"
+                                    onchange="handleLnTimeFilterChange()">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="lnToTimeInput" style="font-size: 0.76rem; color: #cbd5e1;">To Time</label>
+                                <input type="time" id="lnToTimeInput" step="1" oninput="handleLnTimeFilterChange()"
+                                    onchange="handleLnTimeFilterChange()">
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Search Fault -->
@@ -1449,7 +1497,7 @@
                         </div>
                     </div>
 
-                    <!-- Selection & PDF Action Bar -->
+                    <!-- Selection & PDF Action Bar (Grouped View) -->
                     <div id="lnSelectionToolbar" class="ln-selection-toolbar">
                         <div class="ln-sel-left">
                             <span id="lnSelectedCountText" class="ln-sel-badge">0 selected</span>
@@ -1464,8 +1512,37 @@
                         </button>
                     </div>
 
+                    <!-- Chronological View Toolbar (View All Faults) -->
+                    <div id="lnAllFaultsToolbar" class="ln-selection-toolbar" style="display: none;">
+                        <div class="ln-sel-left">
+                            <span id="lnAllSelectedCountText" class="ln-sel-badge">0 selected</span>
+                            <button type="button" class="ln-sel-btn" onclick="selectVisibleLnAllFaults()">Select
+                                Visible</button>
+                            <button type="button" id="lnAllClearSelBtn" class="ln-sel-btn"
+                                onclick="clearSelectedLnAllFaults()" style="display: none;">Clear</button>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                            <span id="lnAllFaultsCountText"
+                                style="font-size: 0.78rem; font-weight: 600; color: #38bdf8;"></span>
+                            <button type="button" id="lnAllGeneratePdfBtn" class="ln-pdf-btn"
+                                onclick="generateSelectedLnAllFaultsPdf()">
+                                📄 Generate PDF (0)
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Grouped Fault Summary List Container -->
                     <div id="lnSummaryList" class="defects-list-container"></div>
+
+                    <!-- All Faults Chronological List Container -->
+                    <div id="lnAllFaultsList" class="defects-list-container" style="display: none;"></div>
+                    <div id="lnAllFaultsPagination"
+                        style="display: none; text-align: center; margin-top: 0.85rem; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-secondary" onclick="showMoreLnAllFaults(200)"
+                            style="width: auto; padding: 0.5rem 1rem; font-size: 0.82rem;">Show Next 200</button>
+                        <button type="button" class="btn btn-secondary" onclick="showMoreLnAllFaults(1000)"
+                            style="width: auto; padding: 0.5rem 1rem; font-size: 0.82rem;">Show +1,000</button>
+                    </div>
                 </section>
             </div>
 
@@ -2323,7 +2400,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <!-- Main Logic -->
-    <script src="app.js?v=6.8"></script>
+    <script src="app.js?v=6.9"></script>
 </body>
 
 </html>
